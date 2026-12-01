@@ -113,7 +113,7 @@ public partial class MainWindow : Window {
  void TogglePanels(object s,RoutedEventArgs e){var v=LeftPanel.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;LeftPanel.Visibility=RightPanel.Visibility=v;}
  void BuildPiano(){string[] names={"Do","Re","Mi","Fa","Sol","La","Si"};for(int d=28;d<42;d++){int step=d-(score.Clef=="Fa"?18:score.Clef=="Do"?24:30);int absolute=d;var b=new Button{Content=names[d%7]+(d/7),Width=48,Height=48,ToolTip="Insertar y escuchar"};b.Click+=async(_,_)=>{int relative=absolute-(score.Clef=="Fa"?18:score.Clef=="Do"?24:30);if(relative< -8||relative>16)return;Insert(relative);try{var p=Audio();p.Program(score.Instrument);int pitch=Pitch(relative,Acc());p.On(pitch);await Task.Delay(180);p.Off(pitch);}catch(Exception ex){MessageBox.Show(ex.Message,"Audio");}};Piano.Children.Add(b);}}
  bool restMode;
- readonly List<(System.Windows.Controls.Primitives.ToggleButton Button,int Duration,bool Rest)> figureButtons=new();
+ readonly List<(System.Windows.Controls.Primitives.ToggleButton Button,int Duration,bool IsRest)> figureButtons=new();
  void BuildFigures(){
  string[] names={"Redonda","Blanca","Negra","Corchea","Semicorchea","Fusa","Semifusa"};
  for(int i=0;i<Durations.Length;i++){
@@ -129,7 +129,7 @@ public partial class MainWindow : Window {
  }}
  RefreshFigures();
  }
- void RefreshFigures(){foreach(var item in figureButtons)item.Button.IsChecked=item.Duration==duration&&item.Rest==restMode;}
+ void RefreshFigures(){foreach(var item in figureButtons)item.Button.IsChecked=item.Duration==duration&&item.IsRest==restMode;}
  FrameworkElement FigureIcon(int d,bool rest){
  var canvas=new Canvas{Width=36,Height=36};
  Brush ink=new SolidColorBrush(Colors.Black);
