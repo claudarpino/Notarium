@@ -1,10 +1,11 @@
 namespace Notarium.Core;
-public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0)
+public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false)
 {
  public int Ticks => (128/Duration)*(Dotted?3:2)/2;
 }
 public sealed class Score {
  public string Title {get;set;}="Nueva partitura";
+ public int Instrument {get;set;}=0;
  public int Tempo {get;set;}=120;
  public string Clef {get;set;}="Sol";
  public int Numerator {get;set;}=4;

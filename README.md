@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.4.0 — audio y composición experimental
+Reproducción MIDI local mediante WinMM, pausa y parada, resaltado de evento, instrumentos General MIDI, acordes diatónicos, dinámicas, articulaciones, ligaduras simples, inserción antes de selección, teclado diatónico y paneles plegables. Metrónomo preliminar: pulsa únicamente cuando un evento comienza sobre una negra. Ligaduras visuales entre eventos de una misma línea, unión sonora solo entre alturas idénticas; expresión visual. No es aún un motor multipista ni de grabado profesional. Requiere sintetizador MIDI disponible en Windows.
+
 ## 0.3.0 — notación y edición
 Motor WPF experimental: claves globales Sol/Fa/Do, armadura global, compás configurable, distribución secuencial de eventos por compás, advertencias de duración, silencios, puntillos, alteraciones, líneas adicionales, selección y movimiento vertical, edición y borrado, deshacer/rehacer, zoom, menús y atajos. Conserva archivos de 0.1/0.2. La inserción agrega al final; el modo selección permite modificar los elementos existentes. Las claves y silencios usan fuentes del sistema, las armaduras aún requieren ajuste según clave, y el espaciado es preliminar. No incluye audio, múltiples voces, exportación ni motor de grabado profesional. 
 
