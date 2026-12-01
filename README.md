@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.4.1 — paleta gráfica
+Dos columnas de figuras y silencios equivalentes, iconos vectoriales WPF sin dependencia de fuentes musicales, selección activa y nombres solo en tooltip/accesibilidad. Se elimina el interruptor de silencio. También se limpia el resaltado al detener la reproducción.
+
 ## 0.4.0 — audio y composición experimental
 Reproducción MIDI local mediante WinMM, pausa y parada, resaltado de evento, instrumentos General MIDI, acordes diatónicos, dinámicas, articulaciones, ligaduras simples, inserción antes de selección, teclado diatónico y paneles plegables. Metrónomo preliminar: pulsa únicamente cuando un evento comienza sobre una negra. Ligaduras visuales entre eventos de una misma línea, unión sonora solo entre alturas idénticas; expresión visual. No es aún un motor multipista ni de grabado profesional. Requiere sintetizador MIDI disponible en Windows.
 

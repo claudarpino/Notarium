@@ -1,4 +1,4 @@
-<Window x:Class="Notarium.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Notarium 0.4.0" Width="1280" Height="800" MinWidth="850" MinHeight="550" Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" PreviewKeyDown="Keys" Closing="ClosingWindow">
+<Window x:Class="Notarium.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Notarium 0.4.1" Width="1280" Height="800" MinWidth="850" MinHeight="550" Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" PreviewKeyDown="Keys" Closing="ClosingWindow">
 <Window.Resources>
 <SolidColorBrush x:Key="WindowBrush" Color="#202832"/><SolidColorBrush x:Key="TextBrush" Color="White"/><SolidColorBrush x:Key="HeaderBrush" Color="#17212B"/><SolidColorBrush x:Key="PanelBrush" Color="#293846"/><SolidColorBrush x:Key="ButtonBrush" Color="#344556"/>
 <Style TargetType="Button"><Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="3"/><Setter Property="Background" Value="{DynamicResource ButtonBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
@@ -19,8 +19,7 @@
 <StackPanel DockPanel.Dock="Bottom" Background="{DynamicResource HeaderBrush}"><WrapPanel x:Name="Piano" Margin="8" /><TextBlock x:Name="Status" Margin="12,4" Text="Listo"/></StackPanel>
 <ScrollViewer x:Name="LeftPanel" DockPanel.Dock="Left" Width="185" Background="{DynamicResource PanelBrush}" VerticalScrollBarVisibility="Auto">
 <StackPanel Margin="10"><TextBlock Text="FIGURAS" FontWeight="Bold" Margin="4,8"/>
-<Button Content="𝅝  Redonda" Tag="1" Click="Duration"/><Button Content="𝅗𝅥  Blanca" Tag="2" Click="Duration"/><Button Content="♩  Negra" Tag="4" Click="Duration"/><Button Content="♪  Corchea" Tag="8" Click="Duration"/><Button Content="𝅘𝅥𝅯  Semicorchea" Tag="16" Click="Duration"/><Button Content="𝅘𝅥𝅰  Fusa" Tag="32" Click="Duration"/><Button Content="𝅘𝅥𝅱  Semifusa" Tag="64" Click="Duration"/>
-<CheckBox x:Name="RestMode" Content="Silencio" Foreground="{DynamicResource TextBrush}" Margin="6"/><CheckBox x:Name="DotMode" Content="Puntillo" Foreground="{DynamicResource TextBrush}" Margin="6"/>
+<UniformGrid Columns="2" x:Name="FigurePalette" Margin="0,2,0,8"/><CheckBox x:Name="DotMode" Content="Puntillo" Foreground="{DynamicResource TextBrush}" Margin="6"/>
 <TextBlock Text="ALTERACIÓN" Margin="4,10"/><ComboBox x:Name="Accidental" SelectedIndex="0"><ComboBoxItem Content="Ninguna"/><ComboBoxItem Content="♯ Sostenido"/><ComboBoxItem Content="♭ Bemol"/><ComboBoxItem Content="♮ Becuadro"/></ComboBox>
 <TextBlock Text="Modo de edición" Margin="4,10"/><CheckBox x:Name="SelectMode" Content="Seleccionar / mover" Foreground="{DynamicResource TextBrush}" Margin="4"/><Button Content="Aplicar a selección" Click="ApplyNote"/><TextBlock Text="Clic para insertar. En modo selección, clic sobre una nota y arrastrá verticalmente." TextWrapping="Wrap" Margin="4,12"/>
 </StackPanel></ScrollViewer>

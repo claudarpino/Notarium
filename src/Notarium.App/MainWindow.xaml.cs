@@ -14,7 +14,7 @@ public partial class MainWindow : Window {
  readonly List<(int Index,double X,double Y)> hits=new();
  Point dragStart; int dragIndex=-1;
  static readonly int[] Durations={1,2,4,8,16,32,64};
- public MainWindow(){InitializeComponent();BuildPiano();Sync();Draw();}
+ public MainWindow(){InitializeComponent();BuildFigures();BuildPiano();Sync();Draw();}
  string Snapshot()=>JsonSerializer.Serialize(score);
  void Remember(){StopPlayback();undo.Push(Snapshot());redo.Clear();dirty=true;}
  void Restore(string state){StopPlayback();score=JsonSerializer.Deserialize<Score>(state)!;selected=-1;dirty=true;Sync();Draw();}
@@ -62,19 +62,19 @@ public partial class MainWindow : Window {
  }
  }
  for(int j=0;j+1<hits.Count;j++){var a=hits[j];var b=hits[j+1];var n=score.Notes[a.Index];if((n.Tie||n.Slur)&&Math.Abs(a.Y-b.Y)<120 && b.X>a.X){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(a.X,a.Y+10)};fig.Segments.Add(new QuadraticBezierSegment(new Point((a.X+b.X)/2,Math.Max(a.Y,b.Y)+25),new Point(b.X,b.Y+10),true));geo.Figures.Add(fig);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geo,Stroke=Brushes.Black,StrokeThickness=1.2,IsHitTestVisible=false});}}
- Status.Text=$"{score.Notes.Count} elementos · Figura 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");
+ Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
  }
  int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,_=>0};
- Note Make(int step)=>new(step,duration,RestMode.IsChecked==true,DotMode.IsChecked==true,Acc());
+ Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc());
  void Insert(int step){Remember();score.Notes.Add(Make(step));selected=score.Notes.Count-1;Draw();}
  void InsertAtEnd(object s,RoutedEventArgs e)=>Insert(4);
  void StaffDown(object s,MouseButtonEventArgs e){var p=e.GetPosition(Staff);if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=Math.Sqrt(Math.Pow(h.X-p.X,2)+Math.Pow(h.Y-p.Y,2));if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();}else{int row=Math.Max(0,(int)Math.Floor((p.Y-25)/140));int step=Math.Clamp((int)Math.Round((95+row*140-p.Y)/5),-8,16);Insert(step);}}
  void StaffUp(object s,MouseButtonEventArgs e){int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count){int delta=(int)Math.Round((dragStart.Y-e.GetPosition(Staff).Y)/5);var n=score.Notes[index];if(delta!=0&&!n.Rest){Remember();score.Notes[index]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};}}Staff.ReleaseMouseCapture();Draw();}
  void LostCapture(object s,MouseEventArgs e){dragIndex=-1;}
  void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
- void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=RestMode.IsChecked==true?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur};Draw();}
+ void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur};Draw();}
  void DeleteSelected(object s,RoutedEventArgs e){if(selected<0)return;Remember();score.Notes.RemoveAt(selected);selected=-1;Draw();}
  void Transpose(object s,RoutedEventArgs e){Move(int.Parse((string)((Button)s).Tag));}
  void Move(int delta){if(selected<0||score.Notes[selected].Rest)return;Remember();var n=score.Notes[selected];score.Notes[selected]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};Draw();}
@@ -104,7 +104,7 @@ public partial class MainWindow : Window {
  resumeIndex=0;}catch(OperationCanceledException){}finally{if(ReferenceEquals(playback,tokenSource)){player.Silence();playback=null;playing=-1;Draw();}tokenSource.Dispose();}
  }catch(Exception ex){StopPlayback();MessageBox.Show(ex.Message,"Audio");}}
  void Pause(object s,RoutedEventArgs e){if(playback==null)return;paused=true;playback.Cancel();playback=null;midi?.Silence();playing=-1;Draw();}
- void Stop(object s,RoutedEventArgs e)=>StopPlayback();
+ void Stop(object s,RoutedEventArgs e){StopPlayback();Draw();}
  void StopPlayback(){playback?.Cancel();playback=null;midi?.Silence();playing=-1;paused=false;resumeIndex=0;}
  void ApplyChord(object s,RoutedEventArgs e){if(selected<0||score.Notes[selected].Rest)return;var values=ChordBox.Text.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);var ints=new List<int>();foreach(string v in values){if(!int.TryParse(v,out int i)||i==0||i< -14||i>14||ints.Count>=8){MessageBox.Show("Usá hasta ocho intervalos entre -14 y 14, separados por comas.");return;}ints.Add(i);}Remember();score.Notes[selected]=score.Notes[selected] with{Chord=ints.Distinct().ToArray()};Draw();}
  void ClearChord(object s,RoutedEventArgs e){if(selected<0)return;Remember();score.Notes[selected]=score.Notes[selected] with{Chord=null};Draw();}
@@ -112,4 +112,50 @@ public partial class MainWindow : Window {
  void InsertBefore(object s,RoutedEventArgs e){if(selected<0)return;Remember();score.Notes.Insert(selected,Make(score.Notes[selected].Step));Draw();}
  void TogglePanels(object s,RoutedEventArgs e){var v=LeftPanel.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;LeftPanel.Visibility=RightPanel.Visibility=v;}
  void BuildPiano(){string[] names={"Do","Re","Mi","Fa","Sol","La","Si"};for(int d=28;d<42;d++){int step=d-(score.Clef=="Fa"?18:score.Clef=="Do"?24:30);int absolute=d;var b=new Button{Content=names[d%7]+(d/7),Width=48,Height=48,ToolTip="Insertar y escuchar"};b.Click+=async(_,_)=>{int relative=absolute-(score.Clef=="Fa"?18:score.Clef=="Do"?24:30);if(relative< -8||relative>16)return;Insert(relative);try{var p=Audio();p.Program(score.Instrument);int pitch=Pitch(relative,Acc());p.On(pitch);await Task.Delay(180);p.Off(pitch);}catch(Exception ex){MessageBox.Show(ex.Message,"Audio");}};Piano.Children.Add(b);}}
+ bool restMode;
+ readonly List<(System.Windows.Controls.Primitives.ToggleButton Button,int Duration,bool Rest)> figureButtons=new();
+ void BuildFigures(){
+ string[] names={"Redonda","Blanca","Negra","Corchea","Semicorchea","Fusa","Semifusa"};
+ for(int i=0;i<Durations.Length;i++){
+ int d=Durations[i];
+ foreach(bool rest in new[]{false,true}){
+ var b=new System.Windows.Controls.Primitives.ToggleButton{Width=68,Height=47,Margin=new Thickness(2),Padding=new Thickness(3),ToolTip=(rest?"Silencio de ":"")+names[i].ToLowerInvariant()};
+ System.Windows.Automation.AutomationProperties.SetName(b,(rest?"Silencio de ":"")+names[i]);
+ b.SetResourceReference(Control.ForegroundProperty,"TextBrush");
+ b.SetResourceReference(Control.BackgroundProperty,"ButtonBrush");
+ b.Content=FigureIcon(d,rest);
+ b.Click+=(_,_)=>{duration=d;restMode=rest;RefreshFigures();Draw();};
+ figureButtons.Add((b,d,rest));FigurePalette.Children.Add(b);
+ }}
+ RefreshFigures();
+ }
+ void RefreshFigures(){foreach(var item in figureButtons)item.Button.IsChecked=item.Duration==duration&&item.Rest==restMode;}
+ FrameworkElement FigureIcon(int d,bool rest){
+ var canvas=new Canvas{Width=36,Height=36};
+ Brush ink=new SolidColorBrush(Colors.Black);
+ ink=Brushes.Black;
+ void Shape(Shape s){s.SetBinding(Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});canvas.Children.Add(s);}
+ void Stroke(double x,double y,double x2,double y2,double width=1.8){Shape(new Line{X1=x,Y1=y,X2=x2,Y2=y2,StrokeThickness=width,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});}
+ void FillShape(Shape s,double x,double y){s.SetBinding(Shape.FillProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});Canvas.SetLeft(s,x);Canvas.SetTop(s,y);canvas.Children.Add(s);}
+ if(!rest){
+ var head=new Ellipse{Width=d==1?19:14,Height=9,StrokeThickness=2,RenderTransform=new RotateTransform(d==1?0:-18,7,4)};
+ Canvas.SetLeft(head,d==1?8:6);Canvas.SetTop(head,d==1?14:24);
+ if(d>=4)head.SetBinding(Shape.FillProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});
+ Shape(head);
+ if(d!=1)Stroke(19,28,19,4);
+ for(int j=0,n=d;n>=8;n/=2,j++){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(19,4+j*5)};fig.Segments.Add(new BezierSegment(new Point(20,9+j*5),new Point(34,9+j*5),new Point(26,17+j*5),true));geo.Figures.Add(fig);Shape(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=2});}
+ }else if(d<=2){
+ Stroke(4,16,32,16,1);
+ FillShape(new Rectangle{Width=18,Height=6},9,d==1?16:10);
+ }else if(d==4){
+ var geo=Geometry.Parse("M 20,3 L 13,11 L 23,19 L 14,25 Q 10,29 19,33 Q 13,26 25,25 L 17,17 L 23,10 Z");
+ var p=new System.Windows.Shapes.Path{Data=geo};FillShape(p,0,0);
+ }else{
+ int flags=0;for(int n=d;n>=8;n/=2)flags++;
+ double top=flags==4?3:6;
+ Stroke(25,top,14,33,2);
+ for(int j=0;j<flags;j++){double y=top+j*6;FillShape(new Ellipse{Width=7,Height=7},8+j*1.5,y);var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(12+j*1.5,y+6)};fig.Segments.Add(new QuadraticBezierSegment(new Point(17+j,y+9),new Point(25-j*2,y+1),true));geo.Figures.Add(fig);Shape(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=1.6});}
+ }
+ return canvas;
+ }
 }
