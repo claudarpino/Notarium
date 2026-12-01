@@ -132,18 +132,16 @@ public partial class MainWindow : Window {
  void RefreshFigures(){foreach(var item in figureButtons)item.Button.IsChecked=item.Duration==duration&&item.IsRest==restMode;}
  FrameworkElement FigureIcon(int d,bool rest){
  var canvas=new Canvas{Width=36,Height=36};
- Brush ink=new SolidColorBrush(Colors.Black);
- ink=Brushes.Black;
- void Shape(Shape s){s.SetBinding(Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});canvas.Children.Add(s);}
- void Stroke(double x,double y,double x2,double y2,double width=1.8){Shape(new Line{X1=x,Y1=y,X2=x2,Y2=y2,StrokeThickness=width,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});}
+ void AddOutline(Shape s){s.SetBinding(Shape.StrokeProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});canvas.Children.Add(s);}
+ void Stroke(double x,double y,double x2,double y2,double width=1.8){AddOutline(new Line{X1=x,Y1=y,X2=x2,Y2=y2,StrokeThickness=width,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});}
  void FillShape(Shape s,double x,double y){s.SetBinding(Shape.FillProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});Canvas.SetLeft(s,x);Canvas.SetTop(s,y);canvas.Children.Add(s);}
  if(!rest){
  var head=new Ellipse{Width=d==1?19:14,Height=9,StrokeThickness=2,RenderTransform=new RotateTransform(d==1?0:-18,7,4)};
  Canvas.SetLeft(head,d==1?8:6);Canvas.SetTop(head,d==1?14:24);
  if(d>=4)head.SetBinding(Shape.FillProperty,new System.Windows.Data.Binding("Foreground"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor,typeof(System.Windows.Controls.Primitives.ToggleButton),1)});
- Shape(head);
+ AddOutline(head);
  if(d!=1)Stroke(19,28,19,4);
- for(int j=0,n=d;n>=8;n/=2,j++){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(19,4+j*5)};fig.Segments.Add(new BezierSegment(new Point(20,9+j*5),new Point(34,9+j*5),new Point(26,17+j*5),true));geo.Figures.Add(fig);Shape(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=2});}
+ for(int j=0,n=d;n>=8;n/=2,j++){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(19,4+j*5)};fig.Segments.Add(new BezierSegment(new Point(20,9+j*5),new Point(34,9+j*5),new Point(26,17+j*5),true));geo.Figures.Add(fig);AddOutline(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=2});}
  }else if(d<=2){
  Stroke(4,16,32,16,1);
  FillShape(new Rectangle{Width=18,Height=6},9,d==1?16:10);
@@ -154,7 +152,7 @@ public partial class MainWindow : Window {
  int flags=0;for(int n=d;n>=8;n/=2)flags++;
  double top=flags==4?3:6;
  Stroke(25,top,14,33,2);
- for(int j=0;j<flags;j++){double y=top+j*6;FillShape(new Ellipse{Width=7,Height=7},8+j*1.5,y);var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(12+j*1.5,y+6)};fig.Segments.Add(new QuadraticBezierSegment(new Point(17+j,y+9),new Point(25-j*2,y+1),true));geo.Figures.Add(fig);Shape(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=1.6});}
+ for(int j=0;j<flags;j++){double y=top+j*6;FillShape(new Ellipse{Width=7,Height=7},8+j*1.5,y);var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(12+j*1.5,y+6)};fig.Segments.Add(new QuadraticBezierSegment(new Point(17+j,y+9),new Point(25-j*2,y+1),true));geo.Figures.Add(fig);AddOutline(new System.Windows.Shapes.Path{Data=geo,StrokeThickness=1.6});}
  }
  return canvas;
  }
