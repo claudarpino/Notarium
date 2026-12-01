@@ -1,4 +1,4 @@
-<Window x:Class="Notarium.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Notarium 0.4.1" Width="1280" Height="800" MinWidth="850" MinHeight="550" Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" PreviewKeyDown="Keys" Closing="ClosingWindow">
+<Window x:Class="Notarium.App.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Notarium 0.5.0" Width="1280" Height="800" MinWidth="850" MinHeight="550" Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" PreviewKeyDown="Keys" Closing="ClosingWindow">
 <Window.Resources>
 <SolidColorBrush x:Key="WindowBrush" Color="#202832"/><SolidColorBrush x:Key="TextBrush" Color="White"/><SolidColorBrush x:Key="HeaderBrush" Color="#17212B"/><SolidColorBrush x:Key="PanelBrush" Color="#293846"/><SolidColorBrush x:Key="ButtonBrush" Color="#344556"/>
 <Style TargetType="Button"><Setter Property="Padding" Value="10,6"/><Setter Property="Margin" Value="3"/><Setter Property="Background" Value="{DynamicResource ButtonBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
@@ -7,7 +7,7 @@
 <DockPanel>
 <StackPanel DockPanel.Dock="Top" Background="{DynamicResource HeaderBrush}">
 <Menu Background="{DynamicResource HeaderBrush}" Foreground="{DynamicResource TextBrush}">
-<MenuItem Header="_Archivo"><MenuItem Header="Nuevo" Click="NewScore"/><MenuItem Header="Abrir" Click="OpenScore"/><MenuItem Header="Guardar" Click="SaveScore"/><MenuItem Header="Guardar como" Click="SaveAs"/></MenuItem>
+<MenuItem Header="_Archivo"><MenuItem Header="Nuevo" Click="NewScore"/><MenuItem Header="Abrir" Click="OpenScore"/><MenuItem Header="Guardar" Click="SaveScore"/><MenuItem Header="Guardar como" Click="SaveAs"/><Separator/><MenuItem Header="Exportar PNG" Click="ExportPng"/><MenuItem Header="Exportar MIDI" Click="ExportMidi"/><MenuItem Header="Exportar MusicXML" Click="ExportXml"/><MenuItem Header="Importar MusicXML" Click="ImportXml"/><MenuItem Header="Imprimir / PDF" Click="PrintScore"/></MenuItem>
 <MenuItem Header="_Edición"><MenuItem Header="Deshacer" Click="Undo"/><MenuItem Header="Rehacer" Click="Redo"/><MenuItem Header="Eliminar selección" Click="DeleteSelected"/></MenuItem>
 <MenuItem Header="_Partitura"><MenuItem Header="Aplicar configuración" Click="ApplySettings"/></MenuItem>
 <MenuItem Header="_Insertar"><MenuItem Header="Nota / silencio" Click="InsertAtEnd"/></MenuItem>

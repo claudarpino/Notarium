@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.5.0 — intercambio e impresión
+Exportación PNG a 192 dpi, MIDI tipo 0 y MusicXML de una parte; importación MusicXML básica monofónica con acordes, y diálogo de impresión (PDF mediante Microsoft Print to PDF). Impresión paginada por sistemas; el formato depende de la impresora. No importa MIDI ni MusicXML multipista, comprimido o con voces múltiples. No exporta PDF directamente.
+
 ## 0.4.1 — paleta gráfica
 Dos columnas de figuras y silencios equivalentes, iconos vectoriales WPF sin dependencia de fuentes musicales, selección activa y nombres solo en tooltip/accesibilidad. Se elimina el interruptor de silencio. También se limpia el resaltado al detener la reproducción.
 
