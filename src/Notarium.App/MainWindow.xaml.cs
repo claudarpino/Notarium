@@ -25,13 +25,13 @@ public partial class MainWindow : Window {
  // Measures are sequential; an overlong event starts the next measure and is flagged if it cannot fit.
  List<List<int>> Measures(){var result=new List<List<int>>{new()};decimal used=0;for(int i=0;i<score.Notes.Count;i++){decimal ticks=score.Notes[i].Ticks;if(used>0 && used+ticks>score.Capacity+0.00000001m){result.Add(new());used=0;}result[^1].Add(i);used+=ticks;if(used>=score.Capacity-0.00000001m && i+1<score.Notes.Count){result.Add(new());used=0;}}return result;}
  void Draw(){
- Staff.Children.Clear();hits.Clear();var measures=Measures();PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*140+35;
+ Staff.Children.Clear();hits.Clear();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*140+35;
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  double top=55+row*140,bottom=top+40;
  for(int k=0;k<5;k++)Line(22,top+k*10,778,top+k*10);
  Label(score.Clef=="Fa"?"𝄢":score.Clef=="Do"?"𝄡":"𝄞",23,top-18,51,null,"Segoe UI Symbol");
- int[] sharp={8,5,9,6,3,7,4},flat={4,7,3,6,2,5,1};
+ int[] sharp=PitchRules.SignaturePositions(score.Clef,true),flat=PitchRules.SignaturePositions(score.Clef,false);
  for(int k=0;k<Math.Abs(score.Key);k++){int step=(score.Key>0?sharp:flat)[k];Label(score.Key>0?"♯":"♭",60+k*11,bottom-step*5-13,19);}
  double meterX=65+Math.Abs(score.Key)*11;
  Label(score.Numerator.ToString(),meterX,top-3,20);Label(score.Denominator.ToString(),meterX,top+17,20);
@@ -52,7 +52,7 @@ public partial class MainWindow : Window {
  else {
  for(int k=-2;k>=n.Step;k-=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
  for(int k=10;k<=n.Step;k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
- if(n.Accidental!=0)Label(n.Accidental==1?"♯":n.Accidental==-1?"♭":"♮",x-19,y-13,18,ink);
+ if(n.Accidental!=0)Label(PitchRules.Symbol(n.Accidental),x-19,y-13,18,ink);
  var head=new Ellipse{Width=n.Duration==1?15:12,Height=8,Stroke=ink,StrokeThickness=1.5,Fill=n.Duration<=2?Brushes.White:ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-head.Width/2);Canvas.SetTop(head,y-4);Staff.Children.Add(head);
  foreach(int offset in n.Chord??Array.Empty<int>()){double cy=y-offset*5;var ch=new Ellipse{Width=12,Height=8,Stroke=ink,StrokeThickness=1.5,Fill=n.Duration<=2?Brushes.White:ink,IsHitTestVisible=false};Canvas.SetLeft(ch,x-6);Canvas.SetTop(ch,cy-4);Staff.Children.Add(ch);int st=n.Step+offset;for(int k=-2;k>=st;k-=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);for(int k=10;k<=st;k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);}
  if(n.Duration!=1&&!beamMembers.Contains(i)){bool up=n.StemDirection==1||(n.StemDirection==0&&n.Step<4);double sx=x+(up?5:-5),end=y+(up?-32:32);Line(sx,y,sx,end,ink,1.3);for(int flag=0,d=n.Duration;d>=8;d/=2,flag++)Line(sx,end+(up?flag*6:-flag*6),sx+10,end+(up?flag*6+10:-flag*6-10),ink,1.4);}
@@ -61,13 +61,13 @@ public partial class MainWindow : Window {
  }
  }
  }
- for(int j=0;j+1<hits.Count;j++){var a=hits[j];var b=hits[j+1];var n=score.Notes[a.Index];if((n.Tie||n.Slur)&&Math.Abs(a.Y-b.Y)<120 && b.X>a.X){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(a.X,a.Y+10)};fig.Segments.Add(new QuadraticBezierSegment(new Point((a.X+b.X)/2,Math.Max(a.Y,b.Y)+25),new Point(b.X,b.Y+10),true));geo.Figures.Add(fig);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geo,Stroke=Brushes.Black,StrokeThickness=1.2,IsHitTestVisible=false});}}
+ for(int j=0;j+1<hits.Count;j++){var a=hits[j];var b=hits[j+1];var n=score.Notes[a.Index];if(((n.Tie&&ValidTie(a.Index,b.Index))||n.Slur)&&Math.Abs(a.Y-b.Y)<120 && b.X>a.X){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(a.X,a.Y+10)};fig.Segments.Add(new QuadraticBezierSegment(new Point((a.X+b.X)/2,Math.Max(a.Y,b.Y)+25),new Point(b.X,b.Y+10),true));geo.Figures.Add(fig);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geo,Stroke=Brushes.Black,StrokeThickness=1.2,IsHitTestVisible=false});}}
  DrawBeams();DrawTuplets();
  Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
  }
- int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,_=>0};
+ int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,4=>3,5=>-2,_=>0};
  Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true);
  void Insert(int step){var n=Make(step);if(!CanAppend(n)){Status.Text="Confirmá y agregá otro pentagrama antes de continuar.";return;}Remember();score.Notes.Add(n);selected=score.Notes.Count-1;Draw();}
  void InsertAtEnd(object s,RoutedEventArgs e)=>Insert(4);
@@ -75,7 +75,7 @@ public partial class MainWindow : Window {
  void StaffUp(object s,MouseButtonEventArgs e){if(dragBar>=0){int b=dragBar;dragBar=-1;CommitBar(b,e.GetPosition(Staff).X);Staff.ReleaseMouseCapture();Draw();return;}int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count&&(e.GetPosition(Staff)-dragStart).Length>3){MoveAtPoint(index,e.GetPosition(Staff));}Staff.ReleaseMouseCapture();Draw();}
  void LostCapture(object s,MouseEventArgs e){dragIndex=-1;dragBar=-1;}
  void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
- void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,StemDirection=old.StemDirection,Horizontal=old.Horizontal,TupletActual=old.TupletActual,TupletNormal=old.TupletNormal,TupletGroup=old.TupletGroup};Draw();}
+ void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,StemDirection=old.StemDirection,BeamMode=old.BeamMode,Horizontal=old.Horizontal,TupletActual=old.TupletActual,TupletNormal=old.TupletNormal,TupletGroup=old.TupletGroup};Draw();}
  void DeleteSelected(object s,RoutedEventArgs e){if(multi.Count>0){DeleteMulti();return;}if(selected<0)return;Remember();score.Notes.RemoveAt(selected);selected=-1;Draw();}
  void Transpose(object s,RoutedEventArgs e){Move(int.Parse((string)((Button)s).Tag));}
  void Move(int delta){if(selected<0||score.Notes[selected].Rest)return;Remember();var n=score.Notes[selected];score.Notes[selected]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};Draw();}
@@ -86,7 +86,7 @@ public partial class MainWindow : Window {
  bool Confirm(){if(!dirty)return true;var a=MessageBox.Show("¿Guardar los cambios?", "Notarium",MessageBoxButton.YesNoCancel);return a==MessageBoxResult.No||(a==MessageBoxResult.Yes&&Save(false));}
  void Reset(Score next,string? file){multi.Clear();CloseRadial();StopPlayback();score=next;score.ConfirmedSystems=Math.Max(1,Math.Max(score.ConfirmedSystems,(Measures().Count+2)/3));score.BarOffsets??=new();score.BarStyles??=new();path=file;selected=-1;undo.Clear();redo.Clear();dirty=false;Sync();Draw();}
  void NewScore(object s,RoutedEventArgs e){if(Confirm())Reset(new(),null);}
- void OpenScore(object s,RoutedEventArgs e){if(!Confirm())return;var d=new OpenFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium"};if(d.ShowDialog()!=true)return;try{var loaded=JsonSerializer.Deserialize<Score>(File.ReadAllText(d.FileName))??throw new InvalidDataException();if(loaded.Notes==null||loaded.Notes.Any(n=>n==null||n.TupletActual<1||n.TupletActual>32||n.TupletNormal<1||n.TupletNormal>32||n.Step< -8||n.Step>16||!Durations.Contains(n.Duration)||n.Accidental is < -1 or >2)||loaded.Numerator<1||loaded.Numerator>32||!Durations.Contains(loaded.Denominator)||Math.Abs((long)loaded.Key)>7||loaded.Clef is not ("Sol" or "Fa" or "Do")||loaded.Tempo<20||loaded.Tempo>400||loaded.Instrument<0||loaded.Instrument>127||loaded.Notes.Any(n=>n.Chord!=null&&(n.Chord.Length>8||n.Chord.Any(v=>v< -14||v>14))))throw new InvalidDataException("Partitura incompatible");Reset(loaded,d.FileName);}catch(Exception ex){MessageBox.Show(ex.Message);}}
+ void OpenScore(object s,RoutedEventArgs e){if(!Confirm())return;var d=new OpenFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium"};if(d.ShowDialog()!=true)return;try{var loaded=JsonSerializer.Deserialize<Score>(File.ReadAllText(d.FileName))??throw new InvalidDataException();if(loaded.Notes==null||loaded.Notes.Any(n=>n==null||n.TupletActual<1||n.TupletActual>32||n.TupletNormal<1||n.TupletNormal>32||n.Step< -8||n.Step>16||!Durations.Contains(n.Duration)||n.Accidental is < -2 or >3)||loaded.Numerator<1||loaded.Numerator>32||!Durations.Contains(loaded.Denominator)||Math.Abs((long)loaded.Key)>7||loaded.Clef is not ("Sol" or "Fa" or "Do")||loaded.Tempo<20||loaded.Tempo>400||loaded.Instrument<0||loaded.Instrument>127||loaded.Notes.Any(n=>n.Chord!=null&&(n.Chord.Length>8||n.Chord.Any(v=>v< -14||v>14))))throw new InvalidDataException("Partitura incompatible");Reset(loaded,d.FileName);}catch(Exception ex){MessageBox.Show(ex.Message);}}
  bool Save(bool asNew){string? target=path;if(target==null||asNew){var d=new SaveFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium",DefaultExt=".notarium"};if(d.ShowDialog()!=true)return false;target=d.FileName;}try{File.WriteAllText(target,JsonSerializer.Serialize(score,new JsonSerializerOptions{WriteIndented=true}));path=target;dirty=false;Draw();return true;}catch(Exception ex){MessageBox.Show(ex.Message);return false;}}
  void SaveScore(object s,RoutedEventArgs e)=>Save(false);
  void SaveAs(object s,RoutedEventArgs e)=>Save(true);
@@ -97,8 +97,10 @@ public partial class MainWindow : Window {
  void SetBrush(string key,string color){Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));}
  int playing=-1; bool paused=false; CancellationTokenSource? playback; MidiPlayer? midi; int resumeIndex;
  MidiPlayer Audio()=>midi??=new MidiPlayer();
- int Pitch(int step,int accidental){int baseD=score.Clef=="Fa"?18:score.Clef=="Do"?24:30;int d=baseD+step;int degree=((d%7)+7)%7;int octave=(int)Math.Floor(d/7.0);int[] semis={0,2,4,5,7,9,11};int[] sharp={3,0,4,1,5,2,6},flat={6,2,5,1,4,0,3};int shift=accidental==2?0:accidental!=0?accidental:score.Key>0&&sharp.Take(score.Key).Contains(degree)?1:score.Key<0&&flat.Take(-score.Key).Contains(degree)?-1:0;return Math.Clamp(12+octave*12+semis[degree]+shift,0,127);}
- int[] Pitches(Note n)=>n.Rest?Array.Empty<int>():new[]{Pitch(n.Step,n.Accidental)}.Concat((n.Chord??Array.Empty<int>()).Select(v=>Pitch(n.Step+v,0))).Distinct().ToArray();
+ int Pitch(int step,int accidental){int baseD=score.Clef=="Fa"?18:score.Clef=="Do"?24:30;int d=baseD+step;int degree=((d%7)+7)%7;int octave=(int)Math.Floor(d/7.0);int[] semis={0,2,4,5,7,9,11};int[] sharp={3,0,4,1,5,2,6},flat={6,2,5,1,4,0,3};int shift=accidental!=0?PitchRules.Explicit(accidental):score.Key>0&&sharp.Take(score.Key).Contains(degree)?1:score.Key<0&&flat.Take(-score.Key).Contains(degree)?-1:0;return Math.Clamp(12+octave*12+semis[degree]+shift,0,127);}
+ Dictionary<int,Dictionary<int,int>> resolved=new();
+ int[] Pitches(Note n){int index=score.Notes.FindIndex(v=>ReferenceEquals(v,n));if(index>=0&&resolved.TryGetValue(index,out var p))return p.Select(v=>PitchRules.Midi(score.Clef,v.Key,v.Value)).Distinct().OrderBy(v=>v).ToArray();return n.Rest?Array.Empty<int>():new[]{Pitch(n.Step,n.Accidental)};}
+ bool ValidTie(int a,int b)=>b==a+1&&!score.Notes[a].Rest&&!score.Notes[b].Rest&&Pitches(score.Notes[a]).SequenceEqual(Pitches(score.Notes[b]));
  int Velocity(Note n)=>n.Dynamic switch{"pp"=>40,"p"=>55,"f"=>100,"ff"=>120,_=>80};
  async void Play(object s,RoutedEventArgs e){if(playback!=null&&!paused)return;try{var player=Audio();player.Program(score.Instrument);var tokenSource=new CancellationTokenSource();playback=tokenSource;paused=false;var token=tokenSource.Token;var order=Notarium.Core.RhythmRules.RepeatOrder(score,Measures());int start=Math.Clamp(resumeIndex,0,order.Count);int tempo=score.Tempo;var list=order.Select(i=>score.Notes[i]).ToArray();decimal ticks=list.Take(start).Sum(n=>n.Ticks);var held=new HashSet<int>();
  try{for(int i=start;i<list.Length;i++){token.ThrowIfCancellationRequested();playing=order[i];resumeIndex=i;Draw();var n=list[i];var pitches=Pitches(n);foreach(int p in held.Where(p=>!pitches.Contains(p)).ToArray()){player.Off(p);held.Remove(p);}foreach(int p in pitches)if(held.Add(p))player.On(p,Math.Min(127,Velocity(n)+(n.Articulation=="Acento"?15:0)));int ms=Math.Max(1,(int)Math.Round((double)n.Ticks*60000.0/(tempo*64)));if(ClickTrack.IsChecked==true&&ticks%64==0){player.On(37,80,9);player.Off(37,9);}bool tie=n.Tie&&i+1<list.Length&&order[i+1]==order[i]+1&&pitches.SequenceEqual(Pitches(list[i+1]));int gate=tie?ms:n.Articulation=="Staccato"?Math.Max(1,ms/2):n.Articulation=="Tenuto"?ms:Math.Max(1,(int)(ms*.92));await Task.Delay(gate,token);if(!tie){foreach(int p in held)player.Off(p);held.Clear();}if(ms>gate)await Task.Delay(ms-gate,token);ticks+=n.Ticks;resumeIndex=i+1;}

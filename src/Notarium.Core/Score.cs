@@ -1,5 +1,5 @@
 namespace Notarium.Core;
-public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null)
+public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null, int BeamMode=0)
 {
  public int BaseTicks => (256/Duration)*(DoubleDotted?7:Dotted?6:4)/4;
  public decimal Ticks => (decimal)BaseTicks*TupletNormal/Math.Max(1,TupletActual);

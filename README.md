@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.4 — precisión tonal y barras manuales
+Alteraciones por altura y octava dentro del compás, continuidad de ligaduras, dobles alteraciones, armaduras por clave, unión manual de selección y separación. MusicXML exporta alturas efectivas. La edición de alteraciones individuales dentro de acordes y las ligaduras parciales de acordes siguen pendientes.
+
 ## 0.6.3 — agrupación rítmica y repeticiones
 Unión automática de 1–4 barras, grupos mixtos y barras parciales, pulsos configurables, silencios separan grupos. Repetición simple dos veces en reproducción y MIDI, exportación de barras y repeticiones MusicXML. Selección Ctrl+clic, Ctrl+A, copiar/pegar básico (sin grupos irregulares) y borrado. No admite repeticiones anidadas, casillas ni grabado avanzado; requiere pruebas Windows.
 
