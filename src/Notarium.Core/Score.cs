@@ -6,6 +6,8 @@ public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted
 }
 public sealed class Score {
  public string Title {get;set;}="Nueva partitura";
+ public int[] VoicePrograms {get;set;}=new[]{-1,-1,-1,-1};
+ public int[] VoiceVolumes {get;set;}=new[]{100,100,100,100};
  public string Composer {get;set;}="";
  public string Subtitle {get;set;}="";
  public decimal PickupTicks {get;set;}

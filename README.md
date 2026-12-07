@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.8.5 — bloque de edición y recuperación
+Plantillas monoinstrumentales, transposición diatónica, mezclador por voz (programa y volumen), guardado atómico y recuperación local periódica, importación MusicXML básica de hasta cuatro voces en una parte. No incluye piano de doble pentagrama, tablatura ni orquestación completa; no es una versión estable. La importación no admite huecos forward ni cambios internos de configuración.
+
 ## 0.7.0 — primera implementación polifónica
 Cuatro voces en un pentagrama, compases explícitos, duración independiente por voz, alineación por inicio rítmico, barras por voz, audio MIDI simultáneo y exportación MIDI/MusicXML polifónica básica. Metadatos de compositor y subtítulo. Importación MusicXML polifónica, múltiples instrumentos, grabado de colisiones, ligaduras sonoras polifónicas y pausa/reanudación exacta pendientes. No es 1.0 estable.
 

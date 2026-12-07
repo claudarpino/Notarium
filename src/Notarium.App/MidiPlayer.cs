@@ -11,6 +11,7 @@ internal sealed class MidiPlayer : IDisposable {
  public void Program(int program,int channel=0)=>Send(0xc0|channel,Math.Clamp(program,0,127));
  public void On(int pitch,int velocity=85,int channel=0)=>Send(0x90|channel,Math.Clamp(pitch,0,127),Math.Clamp(velocity,0,127));
  public void Off(int pitch,int channel=0)=>Send(0x80|channel,Math.Clamp(pitch,0,127));
+ public void Volume(int volume,int channel=0)=>Send(0xb0|channel,7,Math.Clamp(volume,0,127));
  public void Silence(){if(handle!=IntPtr.Zero)midiOutReset(handle);}
  public void Dispose(){if(handle==IntPtr.Zero)return;Silence();midiOutClose(handle);handle=IntPtr.Zero;}
 }
