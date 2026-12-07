@@ -10,11 +10,11 @@ public static class PitchRules {
  ("Do",true)=>new[]{7,4,8,5,2,6,3},("Do",false)=>new[]{3,6,2,5,1,4,0},
  (_,true)=>new[]{8,5,9,6,3,7,4},_=>new[]{4,7,3,6,2,5,1}};
  public static Dictionary<int,Dictionary<int,int>> Resolve(Score s,List<List<int>> measures){
- var result=new Dictionary<int,Dictionary<int,int>>();int? prior=null;
+ var result=new Dictionary<int,Dictionary<int,int>>();var prior=new Dictionary<int,int>();
  foreach(var measure in measures){var state=new Dictionary<int,int>();foreach(int i in measure){var n=s.Notes[i];var pitches=new Dictionary<int,int>();if(!n.Rest){foreach(int step in new[]{n.Step}.Concat((n.Chord??Array.Empty<int>()).Select(v=>n.Step+v)).Distinct()){int degree=((Baseline(s.Clef)+step)%7+7)%7;int alt=state.TryGetValue(step,out int saved)?saved:KeyAlter(s.Key,degree);
  if(step==n.Step&&n.Accidental!=0){alt=Explicit(n.Accidental);state[step]=alt;}
- else if(prior is int p&&s.Notes[p].Tie&&result[p].TryGetValue(step,out int tied))alt=tied;
- pitches[step]=alt;}}result[i]=pitches;prior=i;}}
+ else if(prior.TryGetValue(n.Voice,out int p)&&s.Notes[p].Tie&&result[p].TryGetValue(step,out int tied))alt=tied;
+ pitches[step]=alt;}}result[i]=pitches;prior[n.Voice]=i;}}
  return result;}
  public static int Midi(string clef,int step,int alteration){int d=Baseline(clef)+step,degree=((d%7)+7)%7,octave=(int)Math.Floor(d/7.0);int[] semis={0,2,4,5,7,9,11};return Math.Clamp(12+octave*12+semis[degree]+alteration,0,127);}
 }

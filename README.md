@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.7.0 — primera implementación polifónica
+Cuatro voces en un pentagrama, compases explícitos, duración independiente por voz, alineación por inicio rítmico, barras por voz, audio MIDI simultáneo y exportación MIDI/MusicXML polifónica básica. Metadatos de compositor y subtítulo. Importación MusicXML polifónica, múltiples instrumentos, grabado de colisiones, ligaduras sonoras polifónicas y pausa/reanudación exacta pendientes. No es 1.0 estable.
+
 ## 0.6.5 — corrección de espaciado y anacrusa
 El espaciado común de notas conserva orden y separación mínima incluso con posiciones manuales, evitando barras de unión degeneradas. Anacrusa configurable en negras, cálculo de pulso desde el final del compás y numeración desde cero en MusicXML. Pruebas de regresión del núcleo en CI. Casillas de primera y segunda vez pendientes.
 

@@ -9,3 +9,5 @@ foreach(int d in new[]{8,16,32,64}){
 var six=new Score{Numerator=6,Denominator=8,Notes=Enumerable.Repeat(new Note(4,8),6).ToList()};Check(RhythmRules.BeamGroups(six,MeasureLayout.Measures(six)).Select(g=>g.Length).SequenceEqual(new[]{3,3}),"6/8");
 var pickup=new Score{PickupTicks=64,Notes=Enumerable.Repeat(new Note(4,8),10).ToList()};var ms=MeasureLayout.Measures(pickup);Check(ms.Select(m=>m.Count).SequenceEqual(new[]{2,8}),"pickup measure");Check(RhythmRules.BeamGroups(pickup,ms).Count==5,"pickup beams");
 var mixed=new Score{Notes=new(){new(4,8),new(5,16),new(6,16)}};Check(RhythmRules.BeamGroups(mixed,MeasureLayout.Measures(mixed)).Single().Length==3,"mixed durations");
+
+var poly=new Score{Notes=new(){new(5,4,Voice:1,Measure:0),new(6,4,Voice:1,Measure:0),new(2,2,Voice:2,Measure:0),new(0,1,Voice:3,Measure:0)}};var events=VoiceTimeline.Build(poly);Check(events.Count==4&&events.Count(e=>e.Start==0)==3&&events.All(e=>e.Measure==0),"independent voices");Check(VoiceTimeline.Fits(poly,0,2,128)&&!VoiceTimeline.Fits(poly,0,3,64),"independent capacity");

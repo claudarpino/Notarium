@@ -2,7 +2,7 @@ namespace Notarium.Core;
 public static class MeasureLayout {
  public const decimal Epsilon=0.00000001m;
  public static List<List<int>> Measures(Score score){
- var result=new List<List<int>>{new()};decimal used=0;
+ var result=new List<List<int>>{new()};if(score.Notes.Any(n=>n.Measure.HasValue||n.Voice!=1)){foreach(var e in VoiceTimeline.Build(score)){while(result.Count<=e.Measure)result.Add(new());result[e.Measure].Add(e.Index);}return result;}decimal used=0;
  for(int i=0;i<score.Notes.Count;i++){decimal t=score.Notes[i].Ticks;
  if(used>0&&used+t>score.CapacityAt(result.Count-1)+Epsilon){result.Add(new());used=0;}
  result[^1].Add(i);used+=t;
