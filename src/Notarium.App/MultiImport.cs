@@ -1,0 +1,39 @@
+using System.IO;
+using System.Xml.Linq;
+using System.Windows;
+using Notarium.Core;
+namespace Notarium.App;
+public partial class MainWindow {
+ void ImportMultiDocument(XElement root){
+ var next=new Score{Title=(string?)root.Element("work")?.Element("work-title")??"Partitura importada",Subtitle=(string?)root.Element("movement-title")??"",Composer=(string?)root.Descendants("creator").FirstOrDefault()??""};
+ var parts=root.Elements("part").ToArray();if(parts.Length==0)throw new InvalidDataException("No hay partes.");
+ bool configured=false;decimal pickup=0;
+ foreach(var part in parts){
+ var attrs=part.Descendants("attributes").ToArray();var first=attrs.FirstOrDefault()??throw new InvalidDataException("Atributos ausentes.");
+ int div=(int?)first.Element("divisions")??1, num=(int?)first.Element("time")?.Element("beats")??4,den=(int?)first.Element("time")?.Element("beat-type")??4,key=(int?)first.Element("key")?.Element("fifths")??0;
+ if(div<=0||num<1||num>32||!Durations.Contains(den)||Math.Abs(key)>7)throw new InvalidDataException("Configuración musical no compatible.");
+ if(!configured){next.Numerator=num;next.Denominator=den;next.Key=key;next.Tempo=(int)Math.Round((double?)part.Descendants("sound").FirstOrDefault()?.Attribute("tempo")??120);configured=true;}else if(num!=next.Numerator||den!=next.Denominator||key!=next.Key)throw new InvalidDataException("Las partes deben compartir compás y armadura.");
+ if(attrs.Skip(1).Any(v=>v.Elements().Any(e=>e.Name.LocalName is "clef" or "key" or "time" or "divisions" or "staves")))throw new InvalidDataException("Cambios internos no compatibles.");
+ int count=(int?)first.Element("staves")??1,offset=next.Staves.Count;if(count<1||offset+count>15)throw new InvalidDataException("Máximo 15 pentagramas.");
+ var meta=root.Element("part-list")?.Elements("score-part").FirstOrDefault(e=>(string?)e.Attribute("id")== (string?)part.Attribute("id"));string name=(string?)meta?.Element("part-name")??"Instrumento";int program=((int?)meta?.Descendants("midi-program").FirstOrDefault()??1)-1;if(program<0||program>127)throw new InvalidDataException("Programa MIDI inválido.");
+ for(int k=0;k<count;k++){var clef=first.Elements("clef").FirstOrDefault(e=>((int?)e.Attribute("number")??1)==k+1);string c=(string?)clef?.Element("sign") switch{"F"=>"Fa","C"=>"Do","G" or null=>"Sol",_=>throw new InvalidDataException("Clave no compatible.")};next.Staves.Add(new(count==1?name:name+" "+(k+1),c,program));}
+ var voiceMap=new Dictionary<(int,string),int>();int measure=-1;
+ foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
+ if(el.Name=="backup"||el.Name=="forward"){decimal delta=((decimal?)el.Element("duration")??0)*64/div;cursor+=el.Name=="backup"?-delta:delta;if(cursor<0)throw new InvalidDataException("Desplazamiento inválido.");continue;}if(el.Name!="note")continue;
+ int staff=((int?)el.Element("staff")??1)-1+offset;if(staff<offset||staff>=offset+count)throw new InvalidDataException("Pentagrama inválido.");string raw=(string?)el.Element("voice")??"1";if(!voiceMap.TryGetValue((staff,raw),out int voice)){voice=voiceMap.Keys.Count(v=>v.Item1==staff)+1;if(voice>4)throw new InvalidDataException("Máximo cuatro voces por pentagrama.");voiceMap[(staff,raw)]=voice;}var lane=(staff,voice);bool chord=el.Element("chord")!=null,rest=el.Element("rest")!=null;decimal length=((decimal?)el.Element("duration")??0)*64/div;
+ if(length<=0||el.Element("grace")!=null)throw new InvalidDataException("Duración o nota de adorno no compatible.");
+ int type=Array.IndexOf(XmlTypes,(string?)el.Element("type"));if(type<0&&rest&&length==next.Capacity)type=0;if(type<0)throw new InvalidDataException("Figura no compatible.");
+ int dots=el.Elements("dot").Count(),actual=(int?)el.Element("time-modification")?.Element("actual-notes")??1,normal=(int?)el.Element("time-modification")?.Element("normal-notes")??1;
+ int step=4,acc=0;if(!rest){var pitch=el.Element("pitch")??throw new InvalidDataException("Altura ausente.");int degree=Array.IndexOf(XmlSteps,(string?)pitch.Element("step")),alt=(int?)pitch.Element("alter")??0;if(degree<0||alt< -2||alt>2)throw new InvalidDataException("Altura inválida.");step=7*((int?)pitch.Element("octave")??4)+degree-PitchRules.Baseline(next.ClefAt(staff));acc=alt==0?2:alt==2?3:alt;}
+ if(dots>2||actual<1||actual>32||normal<1||normal>32||step< -8||step>16)throw new InvalidDataException("Figura fuera del rango.");
+ var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any());
+ if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
+ if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>14||prior.Ticks!=n.Ticks||PitchRules.Explicit(acc)!=PitchRules.KeyAlter(next.Key,((PitchRules.Baseline(next.ClefAt(staff))+step)%7+7)%7))throw new InvalidDataException("Acorde con alteración individual no compatible.");next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray()};continue;}
+ decimal occupied=used.GetValueOrDefault(lane);if(Math.Abs(cursor-occupied)>0.0001m)throw new InvalidDataException("Huecos internos en una voz no compatibles; agregá silencios explícitos.");lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(n);
+ }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
+ }
+ if(next.Tempo<20||next.Tempo>400)throw new InvalidDataException("Tempo fuera de rango.");next.GrandStaff=parts.Length==1&&next.Staves.Count==2;next.Clef=next.Staves[0].Clef;next.Instrument=next.Staves[0].Program;if(pickup>0&&pickup<next.Capacity)next.PickupTicks=pickup;
+ if(VoiceTimeline.Build(next).Any(v=>v.Start+v.Duration>next.CapacityAt(v.Measure)+MeasureLayout.Epsilon))throw new InvalidDataException("Exceso rítmico en una voz.");
+ AssignImportedTuplets(next);Reset(next,null);dirty=true;Draw();MessageBox.Show("Importación multipentagrama básica realizada. Revisá las alteraciones y expresiones.");
+ }
+}

@@ -54,3 +54,6 @@ Exportación MusicXML de orquesta en partes independientes y piano en una parte 
 
 ## 0.9.5 — tablatura y batería experimental
 Tablaturas de guitarra de seis cuerdas y bajo de cuatro, afinación estándar, trastes 0–24, entrada de batería con mapa MIDI General MIDI y canal 10. Renderizado básico y audio/MIDI; no hay acordes de tablatura, técnicas extendidas ni MusicXML de estos instrumentos. Auditoría y pruebas visuales pendientes.
+
+## 0.9.6 — compatibilidad
+Importación básica MusicXML multiparte y piano, voces por pentagrama, control de huecos internos, pegado con control de capacidad y validación de datos de instrumentos. Los formatos no representables se rechazan en lugar de alterar silenciosamente el ritmo. Pendientes importación de tablatura y percusión, cambios internos y pruebas de ida y vuelta con editores externos.
