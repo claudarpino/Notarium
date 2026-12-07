@@ -48,3 +48,6 @@ Motor WPF experimental: claves globales Sol/Fa/Do, armadura global, compás conf
 
 ## Compilar
 Windows y .NET 10 SDK: `dotnet run --project src/Notarium.App`. GitHub Actions publica una compilación autónoma win-x64.
+
+## 0.9.4 — intercambio multipentagrama
+Exportación MusicXML de orquesta en partes independientes y piano en una parte con dos pentagramas, numeración de voces por pentagrama y compensación de compases incompletos. Teclado inferior adaptado a clave y canal activo. Importación multiparte y tablatura/percusión siguen pendientes. Validación con editores externos pendiente.

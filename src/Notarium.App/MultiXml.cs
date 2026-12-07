@@ -1,0 +1,19 @@
+using System.Xml.Linq;
+using Notarium.Core;
+namespace Notarium.App;
+public partial class MainWindow {
+ XElement StaffClef(int staff,bool numbered){string c=score.ClefAt(staff);var el=new XElement("clef",new XElement("sign",c=="Fa"?"F":c=="Do"?"C":"G"),new XElement("line",c=="Fa"?4:c=="Do"?3:2));if(numbered)el.SetAttributeValue("number",staff+1);return el;}
+ void ExportMultiXml(string target){
+ var root=new XElement("score-partwise",new XAttribute("version","4.0"),new XElement("work",new XElement("work-title",score.Title)),new XElement("movement-title",score.Subtitle),new XElement("identification",new XElement("creator",new XAttribute("type","composer"),score.Composer)));
+ var list=new XElement("part-list");root.Add(list);bool piano=score.GrandStaff&&score.StaffCount==2;int count=piano?1:score.StaffCount;var measures=Measures();
+ for(int p=0;p<count;p++){int[] staves=piano?new[]{0,1}:new[]{p};string id="P"+(p+1),instrument=id+"I1",name=piano?"Piano":score.Staves[p].Name;int channel=p>=9?p+2:p+1;
+ list.Add(new XElement("score-part",new XAttribute("id",id),new XElement("part-name",name),new XElement("score-instrument",new XAttribute("id",instrument),new XElement("instrument-name",name)),new XElement("midi-instrument",new XAttribute("id",instrument),new XElement("midi-channel",channel),new XElement("midi-program",score.Staves[p].Program+1))));
+ var part=new XElement("part",new XAttribute("id",id));root.Add(part);
+ for(int m=0;m<measures.Count;m++){var measure=new XElement("measure",new XAttribute("number",m+(score.PickupTicks>0?0:1)));part.Add(measure);if(m==0){if(score.PickupTicks>0)measure.SetAttributeValue("implicit","yes");var attr=new XElement("attributes",new XElement("divisions",322560),new XElement("key",new XElement("fifths",score.Key)),new XElement("time",new XElement("beats",score.Numerator),new XElement("beat-type",score.Denominator)));if(piano)attr.Add(new XElement("staves",2));foreach(int staff in staves)attr.Add(StaffClef(staff,piano));measure.Add(attr);measure.Add(new XElement("direction",new XElement("sound",new XAttribute("tempo",score.Tempo))));}
+ decimal previous=0;var lanes=measures[m].Where(i=>staves.Contains(score.Notes[i].StaffIndex)).GroupBy(i=>(score.Notes[i].StaffIndex,score.Notes[i].Voice)).OrderBy(g=>g.Key.StaffIndex).ThenBy(g=>g.Key.Voice);
+ foreach(var lane in lanes){if(previous>0)measure.Add(new XElement("backup",new XElement("duration",(int)Math.Round(previous*5040))));previous=0;foreach(int i in lane){var n=score.Notes[i];void Add(int step,bool chord){var el=XmlNote(n,step,chord);if(piano){el.Element("voice")!.Value=(n.Voice+n.StaffIndex*4).ToString();var before=el.Elements().FirstOrDefault(e=>e.Name.LocalName is "notations" or "lyric");var st=new XElement("staff",n.StaffIndex+1);if(before!=null)before.AddBeforeSelf(st);else el.Add(st);}if(!chord)AddXmlBeams(el,i);measure.Add(el);}Add(n.Step,false);if(!n.Rest)foreach(int off in n.Chord??Array.Empty<int>())Add(n.Step+off,true);previous+=n.Ticks;}}
+ if(previous<score.CapacityAt(m))measure.Add(new XElement("forward",new XElement("duration",(int)Math.Round((score.CapacityAt(m)-previous)*5040))));
+ AddXmlRepeats(measure,m);
+ }}new XDocument(root).Save(target);
+ }
+}
