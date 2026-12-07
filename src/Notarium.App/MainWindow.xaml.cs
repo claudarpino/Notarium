@@ -9,7 +9,7 @@ using Microsoft.Win32;
 using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow : Window {
- Score score=new(); int duration=4,selected=-1; bool dark=true,dirty=false,sync=false; string? path;
+ Score score=new(); int duration=4,selected=-1; bool dark=false,dirty=false,sync=false; string? path;
  readonly Stack<string> undo=new(),redo=new();
  readonly List<(int Index,double X,double Y)> hits=new();
  Point dragStart; int dragIndex=-1;
@@ -92,7 +92,7 @@ public partial class MainWindow : Window {
  void ClosingWindow(object? s,System.ComponentModel.CancelEventArgs e){e.Cancel=!Confirm();if(!e.Cancel){StopPlayback();midi?.Dispose();}}
  void ZoomChanged(object s,RoutedPropertyChangedEventArgs<double> e){if(PaperScale!=null)PaperScale.ScaleX=PaperScale.ScaleY=e.NewValue;}
  void Keys(object s,KeyEventArgs e){if(e.Key==Key.Escape){CloseRadial();return;}if(Keyboard.Modifiers==ModifierKeys.Control){switch(e.Key){case Key.S:Save(false);break;case Key.O:OpenScore(this,e);break;case Key.N:NewScore(this,e);break;case Key.Z:Undo(this,e);break;case Key.Y:Redo(this,e);break;default:return;}e.Handled=true;}else if(Keyboard.FocusedElement is not TextBox && Keyboard.FocusedElement is not ComboBox){switch(e.Key){case Key.Delete:DeleteSelected(this,e);break;case Key.Up:Move(1);break;case Key.Down:Move(-1);break;default:return;}e.Handled=true;}}
- void Theme(object s,RoutedEventArgs e){dark=!dark;SetBrush("WindowBrush",dark?"#202832":"#E8EDF2");SetBrush("TextBrush",dark?"#FFFFFF":"#17212B");SetBrush("HeaderBrush",dark?"#17212B":"#F6F8FA");SetBrush("PanelBrush",dark?"#293846":"#DCE5ED");SetBrush("ButtonBrush",dark?"#344556":"#FFFFFF");}
+ void Theme(object s,RoutedEventArgs e){dark=!dark;SetBrush("WindowBrush",dark?"#202832":"#E9E9E9");SetBrush("TextBrush",dark?"#FFFFFF":"#202020");SetBrush("HeaderBrush",dark?"#17212B":"#F7F7F7");SetBrush("PanelBrush",dark?"#293846":"#EFEFEF");SetBrush("ButtonBrush",dark?"#344556":"#FAFAFA");}
  void SetBrush(string key,string color){Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));}
  int playing=-1; bool paused=false; CancellationTokenSource? playback; MidiPlayer? midi; int resumeIndex;
  MidiPlayer Audio()=>midi??=new MidiPlayer();
@@ -119,7 +119,7 @@ public partial class MainWindow : Window {
  for(int i=0;i<Durations.Length;i++){
  int d=Durations[i];
  foreach(bool rest in new[]{false,true}){
- var b=new System.Windows.Controls.Primitives.ToggleButton{Width=68,Height=47,Margin=new Thickness(2),Padding=new Thickness(3),ToolTip=(rest?"Silencio de ":"")+names[i].ToLowerInvariant()};
+ var b=new System.Windows.Controls.Primitives.ToggleButton{Width=52,Height=40,Margin=new Thickness(2),Padding=new Thickness(3),ToolTip=(rest?"Silencio de ":"")+names[i].ToLowerInvariant()};
  System.Windows.Automation.AutomationProperties.SetName(b,(rest?"Silencio de ":"")+names[i]);
  b.SetResourceReference(Control.ForegroundProperty,"TextBrush");
  b.SetResourceReference(Control.BackgroundProperty,"ButtonBrush");

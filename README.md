@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.1 — globos flotantes y apariencia clásica
+Cinco globos pequeños de colores pastel por categoría, acciones directas, submenús para herramientas complejas, cierre al salir del área flotante (550 ms), menú reducido para silencios. Tema claro clásico por defecto, barra superior compacta y paleta lateral más estrecha. Conserva las funciones anteriores. El ajuste en bordes depende de la colocación de Popup de WPF; requiere verificación visual en Windows.
+
 ## 0.6.0 — edición espacial, primera etapa
 Un sistema inicial, ampliación explícita con validación de tres compases completos, inserción en zona musical con vista previa y orden horizontal dentro del compás, barras interiores arrastrables y estilos de barra persistentes. Se conserva el modelo secuencial: el espaciado se recalcula y no se preservan posiciones horizontales absolutas. Las repeticiones son gráficas por ahora. Valores irregulares pendientes.
 

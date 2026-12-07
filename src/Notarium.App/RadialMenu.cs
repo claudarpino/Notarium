@@ -8,21 +8,45 @@ using System.Windows.Threading;
 using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
- Popup? radial; Canvas? wheel; readonly DispatcherTimer leaveTimer=new(){Interval=TimeSpan.FromMilliseconds(400)};
+ Popup? radial; Canvas? wheel; readonly DispatcherTimer leaveTimer=new(){Interval=TimeSpan.FromMilliseconds(550)};
  Note? copied; int radialIndex=-1;
  void InitRadial(){leaveTimer.Tick+=(_,_)=>{leaveTimer.Stop();if(wheel?.IsMouseOver!=true)CloseRadial();};Deactivated+=(_,_)=>CloseRadial();
  DotMode.Checked+=(_,_)=>DoubleDotMode.IsChecked=false;DoubleDotMode.Checked+=(_,_)=>DotMode.IsChecked=false;}
  void CloseRadial(){leaveTimer.Stop();if(radial!=null)radial.IsOpen=false;radial=null;wheel=null;radialIndex=-1;}
- void StaffRightDown(object s,MouseButtonEventArgs e){e.Handled=true;CloseRadial();var p=e.GetPosition(Staff);if(OpenBarMenu(p))return;double best=22;int index=-1;foreach(var h in hits){var n=score.Notes[h.Index];foreach(int offset in new[]{0}.Concat(n.Rest?Array.Empty<int>():n.Chord??Array.Empty<int>())){double dist=(p-new Point(h.X,h.Y-offset*5)).Length;if(dist<best){best=dist;index=h.Index;}}}if(index<0)return;selected=index;radialIndex=index;Draw();radial=new Popup{Placement=PlacementMode.MousePoint,AllowsTransparency=true,StaysOpen=true,HorizontalOffset=-150,VerticalOffset=-150,PlacementTarget=Staff};wheel=new Canvas{Width=300,Height=300,Background=Brushes.Transparent};wheel.MouseEnter+=(_,_)=>leaveTimer.Stop();wheel.MouseLeave+=(_,_)=>leaveTimer.Start();radial.Child=wheel;ShowRoot();radial.IsOpen=true;leaveTimer.Start();}
+ void StaffRightDown(object s,MouseButtonEventArgs e){e.Handled=true;CloseRadial();var p=e.GetPosition(Staff);if(OpenBarMenu(p))return;double best=22;int index=-1;foreach(var h in hits){var n=score.Notes[h.Index];foreach(int offset in new[]{0}.Concat(n.Rest?Array.Empty<int>():n.Chord??Array.Empty<int>())){double dist=(p-new Point(h.X,h.Y-offset*5)).Length;if(dist<best){best=dist;index=h.Index;}}}if(index<0)return;selected=index;radialIndex=index;Draw();radial=new Popup{Placement=PlacementMode.MousePoint,AllowsTransparency=true,StaysOpen=true,HorizontalOffset=-198,VerticalOffset=-115,PlacementTarget=Staff};wheel=new Canvas{Width=396,Height=300,Background=Brushes.Transparent};wheel.MouseEnter+=(_,_)=>leaveTimer.Stop();wheel.MouseLeave+=(_,_)=>leaveTimer.Start();radial.Child=wheel;ShowRoot();radial.IsOpen=true;leaveTimer.Start();}
  bool Valid()=>radialIndex>=0&&radialIndex<score.Notes.Count;
  void ChangeRadial(Func<Note,Note> fn){if(!Valid())return;Remember();score.Notes[radialIndex]=fn(score.Notes[radialIndex]);selected=radialIndex;Draw();ShowRoot();}
- void Wheel(string title,(string Icon,string Tip,Action Run)[] actions, bool back){
- if(wheel==null||!Valid())return;wheel.Children.Clear();bool rest=score.Notes[radialIndex].Rest;var color=rest?Color.FromArgb(245,218,243,221):score.Notes[radialIndex].Chord?.Length>0?Color.FromArgb(245,245,222,170):Color.FromArgb(245,200,224,250);
- var disc=new Ellipse{Width=292,Height=292,Fill=new SolidColorBrush(color),Stroke=new SolidColorBrush(Color.FromRgb(96,125,150)),StrokeThickness=1.5};Canvas.SetLeft(disc,4);Canvas.SetTop(disc,4);wheel.Children.Add(disc);
- var center=new Button{Content=back?"↶":title,Width=90,Height=55,FontSize=back?25:13,Background=Brushes.White,Foreground=Brushes.Black,ToolTip=back?"Volver":title,Padding=new Thickness(1)};center.Click+=(_,_)=>{if(back)ShowRoot();else CloseRadial();};Canvas.SetLeft(center,105);Canvas.SetTop(center,122);wheel.Children.Add(center);
- for(int i=0;i<actions.Length;i++){var action=actions[i];double angle=2*Math.PI*i/actions.Length-Math.PI/2;var b=new Button{Content=action.Icon,ToolTip=action.Tip,FontSize=19,Width=48,Height=42,Padding=new Thickness(0),Margin=new Thickness(0),Background=Brushes.White,Foreground=Brushes.Black};System.Windows.Automation.AutomationProperties.SetName(b,action.Tip);b.Click+=(_,_)=>action.Run();Canvas.SetLeft(b,150+105*Math.Cos(angle)-24);Canvas.SetTop(b,150+105*Math.Sin(angle)-21);wheel.Children.Add(b);}
+ 
+ Button BubbleButton(string symbol,string tip,Action run,double size=25){
+ var b=new Button{Content=symbol,Width=size,Height=size,FontSize=15,Padding=new Thickness(0),Margin=new Thickness(0),BorderThickness=new Thickness(0),Background=Brushes.Transparent,Foreground=Brushes.Black,ToolTip=tip,Focusable=false};
+ var template=new ControlTemplate(typeof(Button));var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(12));border.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));var content=new FrameworkElementFactory(typeof(ContentPresenter));content.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);content.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(content);template.VisualTree=border;b.Template=template;
+ b.MouseEnter+=(_,_)=>b.Background=new SolidColorBrush(Color.FromArgb(135,255,255,255));b.MouseLeave+=(_,_)=>b.Background=Brushes.Transparent;b.Click+=(_,_)=>run();System.Windows.Automation.AutomationProperties.SetName(b,tip);return b;
  }
- void ShowRoot(){if(!Valid())return;var n=score.Notes[radialIndex];var a=new List<(string,string,Action)>{("♩","Cambiar figura",Figures),("••","Puntillos",Dots),("⇄","Convertir nota / silencio",()=>ChangeRadial(v=>v with{Rest=!v.Rest,Chord=null,Accidental=0,Tie=false,Slur=false,StemDirection=0})),("⧉","Copiar, pegar o duplicar",ClipboardMenu),("×","Eliminar",()=>{selected=radialIndex;CloseRadial();DeleteSelected(this,new RoutedEventArgs());})};if(!n.Rest)a.AddRange(new (string,string,Action)[]{("♯","Alteraciones",Accidentals),("↕","Altura y plica",HeightMenu),("⌒","Ligaduras",Ties),("♬","Acordes",Chords),("ƒ","Dinámicas y articulaciones",Expression),("▶","Escuchar nota",PreviewRadial)});Wheel(n.Rest?"Silencio":"Nota",a.ToArray(),false);}
+ void Bubble(double cx,double cy,double diameter,Color tint,(string Icon,string Tip,Action Run)[] actions){
+ if(wheel==null)return;var canvas=new Canvas{Width=diameter,Height=diameter};
+ var disc=new Ellipse{Width=diameter,Height=diameter,Fill=new SolidColorBrush(tint),Stroke=new SolidColorBrush(Color.FromArgb(75,70,80,90)),StrokeThickness=.7};
+ disc.Effect=new System.Windows.Media.Effects.DropShadowEffect{BlurRadius=7,ShadowDepth=1,Opacity=.16};canvas.Children.Add(disc);
+ double radius=diameter*.30;for(int i=0;i<actions.Length;i++){var a=actions[i];double angle=2*Math.PI*i/actions.Length-Math.PI/2;var b=BubbleButton(a.Icon,a.Tip,a.Run);Canvas.SetLeft(b,diameter/2+radius*Math.Cos(angle)-12.5);Canvas.SetTop(b,diameter/2+radius*Math.Sin(angle)-12.5);canvas.Children.Add(b);}
+ Canvas.SetLeft(canvas,cx-diameter/2);Canvas.SetTop(canvas,cy-diameter/2);wheel.Children.Add(canvas);
+ }
+ static Color Pastel(byte r,byte g,byte b)=>Color.FromArgb(222,r,g,b);
+ void Wheel(string title,(string Icon,string Tip,Action Run)[] actions,bool back){
+ if(wheel==null||!Valid())return;wheel.Children.Clear();var tint=title switch{"Figura" or "Puntillos"=>Pastel(255,246,143),"Alteración"=>Pastel(151,233,169),"Altura"=>Pastel(147,195,247),"Copiar"=>Pastel(250,162,174),_=>Pastel(189,166,245)};
+ Bubble(198,115,actions.Length>7?146:126,tint,actions);
+ var home=BubbleButton("↶","Volver a los globos",ShowRoot,26);Canvas.SetLeft(home,185);Canvas.SetTop(home,102);wheel.Children.Add(home);
+ }
+ void ShowRoot(){
+ if(wheel==null||!Valid())return;wheel.Children.Clear();var n=score.Notes[radialIndex];
+ Bubble(125,110,88,Pastel(255,246,143),new (string,string,Action)[]{("♩","Cambiar figura",Figures),("⇄","Nota / silencio",()=>ChangeRadial(v=>v with{Rest=!v.Rest,Chord=null,Accidental=0,Tie=false,Slur=false,StemDirection=0})),("•","Puntillo",()=>ChangeRadial(v=>v with{Dotted=!v.Dotted,DoubleDotted=false})),("••","Doble puntillo",()=>ChangeRadial(v=>v with{Dotted=!v.DoubleDotted,DoubleDotted=!v.DoubleDotted}))});
+ var edit=new List<(string,string,Action)>{("×","Eliminar",()=>{selected=radialIndex;CloseRadial();DeleteSelected(this,new RoutedEventArgs());}),("⧉","Copiar o pegar",ClipboardMenu),("+","Duplicar",()=>InsertRadial(Valid()?score.Notes[radialIndex]:null))};if(!n.Rest)edit.Add(("▶","Escuchar",PreviewRadial));
+ Bubble(124,211,88,Pastel(250,162,174),edit.ToArray());
+ if(!n.Rest){
+ Bubble(265,65,90,Pastel(147,195,247),new (string,string,Action)[]{("↑","Subir nota",()=>ChangeRadial(v=>v with{Step=Math.Clamp(v.Step+1,-8,16)})),("↓","Bajar nota",()=>ChangeRadial(v=>v with{Step=Math.Clamp(v.Step-1,-8,16)})),("♩↑","Plica arriba",()=>ChangeRadial(v=>v with{StemDirection=1})),("♩↓","Plica abajo",()=>ChangeRadial(v=>v with{StemDirection=-1})),("A","Plica automática",()=>ChangeRadial(v=>v with{StemDirection=0}))});
+ Bubble(54,158,88,Pastel(151,233,169),new (string,string,Action)[]{("♯","Sostenido",()=>ChangeRadial(v=>v with{Accidental=1})),("♭","Bemol",()=>ChangeRadial(v=>v with{Accidental=-1})),("♮","Becuadro",()=>ChangeRadial(v=>v with{Accidental=2})),("–","Quitar alteración",()=>ChangeRadial(v=>v with{Accidental=0}))});
+ Bubble(258,208,94,Pastel(189,166,245),new (string,string,Action)[]{("⌒","Ligaduras",Ties),("♬","Acordes",Chords),("ƒ","Dinámicas y articulaciones",Expression)});
+ }
+ var close=BubbleButton("×","Cerrar globos",CloseRadial,22);Canvas.SetLeft(close,187);Canvas.SetTop(close,104);wheel.Children.Add(close);
+ }
  void Figures(){string[] symbols={"𝅝","𝅗𝅥","♩","♪","𝅘𝅥𝅯","𝅘𝅥𝅰","𝅘𝅥𝅱"},rests={"𝄻","𝄼","𝄽","𝄾","𝄿","𝅀","𝅁"};Wheel("Figura",Durations.Select((d,i)=>(score.Notes[radialIndex].Rest?rests[i]:symbols[i],"Duración 1/"+d,(Action)(()=>ChangeRadial(v=>v with{Duration=d})))).ToArray(),true);}
  void Dots()=>Wheel("Puntillos",new (string,string,Action)[]{("–","Sin puntillo",()=>ChangeRadial(v=>v with{Dotted=false,DoubleDotted=false})),("•","Puntillo",()=>ChangeRadial(v=>v with{Dotted=true,DoubleDotted=false})),("••","Doble puntillo",()=>ChangeRadial(v=>v with{Dotted=true,DoubleDotted=true}))},true);
  void Accidentals()=>Wheel("Alteración",new (string,string,Action)[]{("♯","Sostenido",()=>ChangeRadial(v=>v with{Accidental=1})),("♭","Bemol",()=>ChangeRadial(v=>v with{Accidental=-1})),("♮","Becuadro",()=>ChangeRadial(v=>v with{Accidental=2})),("–","Quitar alteración",()=>ChangeRadial(v=>v with{Accidental=0}))},true);
