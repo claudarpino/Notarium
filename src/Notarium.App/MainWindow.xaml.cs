@@ -25,7 +25,7 @@ public partial class MainWindow : Window {
  // Measures are sequential; an overlong event starts the next measure and is flagged if it cannot fit.
  List<List<int>> Measures(){var result=new List<List<int>>{new()};int used=0;for(int i=0;i<score.Notes.Count;i++){int ticks=score.Notes[i].Ticks;if(used>0 && used+ticks>score.Capacity){result.Add(new());used=0;}result[^1].Add(i);used+=ticks;if(used>=score.Capacity && i+1<score.Notes.Count){result.Add(new());used=0;}}return result;}
  void Draw(){
- Staff.Children.Clear();hits.Clear();var measures=Measures();int rows=Math.Max(3,(measures.Count+2)/3);Staff.Height=rows*140+35;
+ Staff.Children.Clear();hits.Clear();var measures=Measures();int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*140+35;
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  double top=55+row*140,bottom=top+40;
@@ -37,16 +37,16 @@ public partial class MainWindow : Window {
  Label(score.Numerator.ToString(),meterX,top-3,20);Label(score.Denominator.ToString(),meterX,top+17,20);
  double start=meterX+34,w=(778-start)/3;
  for(int col=0;col<3;col++){
- int mi=row*3+col;double left=start+col*w;Line(left+w,top,left+w,bottom,null,1.2);
+ int mi=row*3+col;double left=col==0?start:BarX(mi-1,start,w);double right=BarX(mi,start,w);double width=right-left;DrawBar(mi,right,top,bottom);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top));
  if(mi>=measures.Count)continue;
  var ids=measures[mi];int sum=ids.Sum(i=>score.Notes[i].Ticks);
  if(sum<score.Capacity && ids.Count>0)incomplete++;if(sum>score.Capacity)overflow++;
  Label((mi+1).ToString(),left+3,top-28,11,Brushes.DimGray);
  if(sum>score.Capacity)Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
  else if(sum<score.Capacity && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
- double spacing=(w-26)/Math.Max(1,ids.Count);
+ double spacing=(width-32)/Math.Max(1,ids.Count);
  for(int j=0;j<ids.Count;j++){
- int i=ids[j];var n=score.Notes[i];double x=left+13+j*spacing,y=n.Rest?top+20:bottom-n.Step*5;
+ int i=ids[j];var n=score.Notes[i];double x=left+16+j*spacing,y=n.Rest?top+20:bottom-n.Step*5;
  Brush ink=i==playing?Brushes.SeaGreen:i==selected?Brushes.DodgerBlue:Brushes.Black;hits.Add((i,x,y));
  if(n.Rest){if(n.Duration<=2)Rect(x-6,n.Duration==1?top+10:top+15,12,5,ink);else Label(n.Duration==4?"𝄽":n.Duration==8?"𝄾":n.Duration==16?"𝄿":n.Duration==32?"𝅀":"𝅁",x-8,y-22,30,ink,"Segoe UI Symbol");}
  else {
@@ -68,11 +68,11 @@ public partial class MainWindow : Window {
  }
  int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,_=>0};
  Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true);
- void Insert(int step){Remember();score.Notes.Add(Make(step));selected=score.Notes.Count-1;Draw();}
+ void Insert(int step){var n=Make(step);if(!CanAppend(n)){Status.Text="Confirmá y agregá otro pentagrama antes de continuar.";return;}Remember();score.Notes.Add(n);selected=score.Notes.Count-1;Draw();}
  void InsertAtEnd(object s,RoutedEventArgs e)=>Insert(4);
- void StaffDown(object s,MouseButtonEventArgs e){var p=e.GetPosition(Staff);if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=Math.Sqrt(Math.Pow(h.X-p.X,2)+Math.Pow(h.Y-p.Y,2));if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();}else{int row=Math.Max(0,(int)Math.Floor((p.Y-25)/140));int step=Math.Clamp((int)Math.Round((95+row*140-p.Y)/5),-8,16);Insert(step);}}
- void StaffUp(object s,MouseButtonEventArgs e){int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count){int delta=(int)Math.Round((dragStart.Y-e.GetPosition(Staff).Y)/5);var n=score.Notes[index];if(delta!=0&&!n.Rest){Remember();score.Notes[index]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};}}Staff.ReleaseMouseCapture();Draw();}
- void LostCapture(object s,MouseEventArgs e){dragIndex=-1;}
+ void StaffDown(object s,MouseButtonEventArgs e){CloseRadial();var p=e.GetPosition(Staff);var bar=FindBar(p);if(bar>=0){dragBar=bar;dragStart=p;Staff.CaptureMouse();return;}if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=(p-new Point(h.X,h.Y)).Length;if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();return;}InsertAtPoint(p);}
+ void StaffUp(object s,MouseButtonEventArgs e){if(dragBar>=0){int b=dragBar;dragBar=-1;CommitBar(b,e.GetPosition(Staff).X);Staff.ReleaseMouseCapture();Draw();return;}int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count){int delta=(int)Math.Round((dragStart.Y-e.GetPosition(Staff).Y)/5);var n=score.Notes[index];if(delta!=0&&!n.Rest){Remember();score.Notes[index]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};}}Staff.ReleaseMouseCapture();Draw();}
+ void LostCapture(object s,MouseEventArgs e){dragIndex=-1;dragBar=-1;}
  void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
  void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,StemDirection=old.StemDirection};Draw();}
  void DeleteSelected(object s,RoutedEventArgs e){if(selected<0)return;Remember();score.Notes.RemoveAt(selected);selected=-1;Draw();}
@@ -83,7 +83,7 @@ public partial class MainWindow : Window {
  void TitleChanged(object s,TextChangedEventArgs e){if(!sync&&ScoreTitle!=null&&score.Title!=ScoreTitle.Text){Remember();score.Title=ScoreTitle.Text;}}
  void ApplySettings(object s,RoutedEventArgs e){var m=Meter.Text.Split('/');if(m.Length!=2||!int.TryParse(m[0],out int n)||!int.TryParse(m[1],out int d)||n<1||n>32||!Durations.Contains(d)||!int.TryParse(KeySignature.Text,out int k)||Math.Abs((long)k)>7||!int.TryParse(Tempo.Text,out int t)||t<20||t>400){MessageBox.Show("Compás, armadura o tempo inválido.");return;}Remember();score.Clef=((ComboBoxItem)Clef.SelectedItem).Content.ToString()!;score.Numerator=n;score.Denominator=d;score.Key=k;score.Tempo=t;score.Instrument=int.Parse((string)((ComboBoxItem)Instrument.SelectedItem).Tag);Draw();}
  bool Confirm(){if(!dirty)return true;var a=MessageBox.Show("¿Guardar los cambios?", "Notarium",MessageBoxButton.YesNoCancel);return a==MessageBoxResult.No||(a==MessageBoxResult.Yes&&Save(false));}
- void Reset(Score next,string? file){CloseRadial();StopPlayback();score=next;path=file;selected=-1;undo.Clear();redo.Clear();dirty=false;Sync();Draw();}
+ void Reset(Score next,string? file){CloseRadial();StopPlayback();score=next;score.ConfirmedSystems=Math.Max(1,Math.Max(score.ConfirmedSystems,(Measures().Count+2)/3));score.BarOffsets??=new();score.BarStyles??=new();path=file;selected=-1;undo.Clear();redo.Clear();dirty=false;Sync();Draw();}
  void NewScore(object s,RoutedEventArgs e){if(Confirm())Reset(new(),null);}
  void OpenScore(object s,RoutedEventArgs e){if(!Confirm())return;var d=new OpenFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium"};if(d.ShowDialog()!=true)return;try{var loaded=JsonSerializer.Deserialize<Score>(File.ReadAllText(d.FileName))??throw new InvalidDataException();if(loaded.Notes==null||loaded.Notes.Any(n=>n==null||n.Step< -8||n.Step>16||!Durations.Contains(n.Duration)||n.Accidental is < -1 or >2)||loaded.Numerator<1||loaded.Numerator>32||!Durations.Contains(loaded.Denominator)||Math.Abs((long)loaded.Key)>7||loaded.Clef is not ("Sol" or "Fa" or "Do")||loaded.Tempo<20||loaded.Tempo>400||loaded.Instrument<0||loaded.Instrument>127||loaded.Notes.Any(n=>n.Chord!=null&&(n.Chord.Length>8||n.Chord.Any(v=>v< -14||v>14))))throw new InvalidDataException("Partitura incompatible");Reset(loaded,d.FileName);}catch(Exception ex){MessageBox.Show(ex.Message);}}
  bool Save(bool asNew){string? target=path;if(target==null||asNew){var d=new SaveFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium",DefaultExt=".notarium"};if(d.ShowDialog()!=true)return false;target=d.FileName;}try{File.WriteAllText(target,JsonSerializer.Serialize(score,new JsonSerializerOptions{WriteIndented=true}));path=target;dirty=false;Draw();return true;}catch(Exception ex){MessageBox.Show(ex.Message);return false;}}

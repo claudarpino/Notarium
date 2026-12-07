@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.0 — edición espacial, primera etapa
+Un sistema inicial, ampliación explícita con validación de tres compases completos, inserción en zona musical con vista previa y orden horizontal dentro del compás, barras interiores arrastrables y estilos de barra persistentes. Se conserva el modelo secuencial: el espaciado se recalcula y no se preservan posiciones horizontales absolutas. Las repeticiones son gráficas por ahora. Valores irregulares pendientes.
+
 ## 0.5.1 — menú radial contextual
 Clic derecho sobre nota o silencio; menú circular con submenús en el mismo globo, colores por tipo, cierre al salir, doble puntillo con resolución interna de 64 ticks por negra, plica manual, edición y copia de elementos. La audición usa MIDI local. Compatible con documentos anteriores; no abrir documentos nuevos en versiones anteriores si contienen doble puntillo.
 
