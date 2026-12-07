@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.5 — corrección de espaciado y anacrusa
+El espaciado común de notas conserva orden y separación mínima incluso con posiciones manuales, evitando barras de unión degeneradas. Anacrusa configurable en negras, cálculo de pulso desde el final del compás y numeración desde cero en MusicXML. Pruebas de regresión del núcleo en CI. Casillas de primera y segunda vez pendientes.
+
 ## 0.6.4 — precisión tonal y barras manuales
 Alteraciones por altura y octava dentro del compás, continuidad de ligaduras, dobles alteraciones, armaduras por clave, unión manual de selección y separación. MusicXML exporta alturas efectivas. La edición de alteraciones individuales dentro de acordes y las ligaduras parciales de acordes siguen pendientes.
 

@@ -6,6 +6,7 @@ public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted
 }
 public sealed class Score {
  public string Title {get;set;}="Nueva partitura";
+ public decimal PickupTicks {get;set;}
  public bool AutoBeam {get;set;}=true;
  public string BeatGrouping {get;set;}="";
  public int ConfirmedSystems {get;set;}=1;
@@ -18,5 +19,6 @@ public sealed class Score {
  public int Denominator {get;set;}=4;
  public int Key {get;set;}=0;
  public List<Note> Notes {get;set;}=new();
+ public decimal CapacityAt(int measure)=>measure==0&&PickupTicks>0&&PickupTicks<Capacity?PickupTicks:Capacity;
  public int Capacity => Numerator*256/Denominator;
 }

@@ -1,0 +1,11 @@
+using Notarium.Core;
+void Check(bool ok,string name){if(!ok)throw new Exception(name);Console.WriteLine("OK "+name);}
+foreach(int d in new[]{8,16,32,64}){
+ int count=d/4;var a=new Score{Notes=Enumerable.Range(0,count*4).Select(i=>new Note(i%8,d)).ToList()};
+ var b=new Score{Notes=a.Notes.Select(n=>n with{Horizontal=.5}).ToList()};
+ var ga=RhythmRules.BeamGroups(a,MeasureLayout.Measures(a));var gb=RhythmRules.BeamGroups(b,MeasureLayout.Measures(b));
+ Check(ga.Count==4&&ga.All(g=>g.Length==count)&&ga.SelectMany(g=>g).SequenceEqual(gb.SelectMany(g=>g)), "mouse/piano beams "+d);
+ var xs=MeasureLayout.Positions(b.Notes,100,330);Check(xs.Zip(xs.Skip(1)).All(p=>p.First<p.Second)&&xs[^1]<=314.000001,"ordered layout "+d);}
+var six=new Score{Numerator=6,Denominator=8,Notes=Enumerable.Repeat(new Note(4,8),6).ToList()};Check(RhythmRules.BeamGroups(six,MeasureLayout.Measures(six)).Select(g=>g.Length).SequenceEqual(new[]{3,3}),"6/8");
+var pickup=new Score{PickupTicks=64,Notes=Enumerable.Repeat(new Note(4,8),10).ToList()};var ms=MeasureLayout.Measures(pickup);Check(ms.Select(m=>m.Count).SequenceEqual(new[]{2,8}),"pickup measure");Check(RhythmRules.BeamGroups(pickup,ms).Count==5,"pickup beams");
+var mixed=new Score{Notes=new(){new(4,8),new(5,16),new(6,16)}};Check(RhythmRules.BeamGroups(mixed,MeasureLayout.Measures(mixed)).Single().Length==3,"mixed durations");

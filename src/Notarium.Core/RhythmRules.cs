@@ -11,7 +11,7 @@ public static class RhythmRules {
  public static List<int[]> BeamGroups(Score s,List<List<int>> measures){
  var result=new List<int[]>();
  var boundaries=new List<decimal>{0};foreach(int b in BeatGroups(s))boundaries.Add(boundaries[^1]+b*256m/s.Denominator);
- foreach(var m in measures){decimal pos=0;int prev=-1;string? group=null;var run=new List<int>();
+ for(int mi=0;mi<measures.Count;mi++){var m=measures[mi];decimal pos=s.Capacity-s.CapacityAt(mi);int prev=-1;string? group=null;var run=new List<int>();
  void Flush(){if(run.Count>1)result.Add(run.ToArray());run.Clear();}
  foreach(int i in m){var n=s.Notes[i];int beat=boundaries.FindLastIndex(v=>v<=pos+0.00000001m);bool fits=beat>=0&&beat+1<boundaries.Count&&pos+n.Ticks<=boundaries[beat+1]+0.00000001m;
  if(Levels(n)==0||n.BeamMode==2){Flush();prev=-1;}else{bool force=n.BeamMode==1&&run.Count>0;if(n.BeamMode==3||!force&&(!s.AutoBeam||!fits||beat!=prev||group!=n.TupletGroup))Flush();run.Add(i);prev=beat;group=n.TupletGroup;}pos+=n.Ticks;}Flush();
