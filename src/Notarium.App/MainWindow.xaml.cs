@@ -31,10 +31,10 @@ public partial class MainWindow : Window {
  for(int staff=0;staff<score.StaffCount;staff++){
  double top=55+row*SystemHeight+staff*140,bottom=top+40;string clef=score.ClefAt(staff);
  if(score.StaffCount>1){Label(score.Staves[staff].Name,22,top-39,10);if(staff==0&&score.GrandStaff&&score.StaffCount==2){Line(17,top,17,top+180,null,2);Label("⎧",1,top+3,34);Label("⎩",1,top+140,34);}}
- for(int k=0;k<5;k++)Line(22,top+k*10,778,top+k*10);
- Label(clef=="Fa"?"𝄢":clef=="Do"?"𝄡":"𝄞",23,top-18,51,null,"Segoe UI Symbol");
+ string kind=StaffKind(staff);int lineCount=InstrumentRules.IsTab(kind)?InstrumentRules.Tuning(kind).Length:5;for(int k=0;k<lineCount;k++)Line(22,top+k*10,778,top+k*10);
+ if(InstrumentRules.IsTab(kind))Label("TAB",25,top+5,16);else if(kind=="Drums")Label("Ⅱ",25,top+5,25);else Label(clef=="Fa"?"𝄢":clef=="Do"?"𝄡":"𝄞",23,top-18,51,null,"Segoe UI Symbol");
  int[] sharp=PitchRules.SignaturePositions(clef,true),flat=PitchRules.SignaturePositions(clef,false);
- for(int k=0;k<Math.Abs(score.Key);k++){int step=(score.Key>0?sharp:flat)[k];Label(score.Key>0?"♯":"♭",60+k*11,bottom-step*5-13,19);}
+ for(int k=0;k<(kind=="Standard"?Math.Abs(score.Key):0);k++){int step=(score.Key>0?sharp:flat)[k];Label(score.Key>0?"♯":"♭",60+k*11,bottom-step*5-13,19);}
  double meterX=65+Math.Abs(score.Key)*11;
  Label(score.Numerator.ToString(),meterX,top-3,20);Label(score.Denominator.ToString(),meterX,top+17,20);
  double start=meterX+34,w=(778-start)/3;
@@ -49,8 +49,10 @@ public partial class MainWindow : Window {
  var positions=VoicePositions(ids,mi,left,right);
  for(int j=0;j<ids.Count;j++){
  int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(Polyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
- Brush ink=i==playing?Brushes.SeaGreen:(i==selected||multi.Contains(i))?Brushes.DodgerBlue:VoiceInk(n);hits.Add((i,x,y));
+ Brush ink=i==playing?Brushes.SeaGreen:(i==selected||multi.Contains(i))?Brushes.DodgerBlue:VoiceInk(n);if(!n.Rest&&InstrumentRules.IsTab(kind))y=top+(Math.Clamp(n.TabString,1,lineCount)-1)*10;else if(!n.Rest&&kind=="Drums")y=bottom-InstrumentRules.DrumStep(n.DrumPitch)*5;hits.Add((i,x,y));
  if(n.Rest){if(n.Duration<=2)Rect(x-6,n.Duration==1?top+10:top+15,12,5,ink);else Label(n.Duration==4?"𝄽":n.Duration==8?"𝄾":n.Duration==16?"𝄿":n.Duration==32?"𝅀":"𝅁",x-8,y-22,30,ink,"Segoe UI Symbol");}
+ else if(InstrumentRules.IsTab(kind)){Rect(x-8,y-8,16,16,Brushes.White);Label(n.Fret.ToString(),x-6,y-10,14,ink);if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+7,y,x+7,top-12,ink,1.2);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+7,top-12+jj*5,x+15,top-4+jj*5,ink,1.3);}}
+ else if(kind=="Drums"){if(InstrumentRules.Cymbal(n.DrumPitch)){Line(x-5,y-4,x+5,y+4,ink,1.7);Line(x-5,y+4,x+5,y-4,ink,1.7);}else{var head=new Ellipse{Width=11,Height=8,Fill=ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-5);Canvas.SetTop(head,y-4);Staff.Children.Add(head);}if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+5,y,x+5,y-32,ink,1.3);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+5,y-32+jj*5,x+13,y-24+jj*5,ink,1.3);}}
  else {
  for(int k=-2;k>=n.Step;k-=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
  for(int k=10;k<=n.Step;k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
@@ -70,14 +72,14 @@ public partial class MainWindow : Window {
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
  }
  int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,4=>3,5=>-2,_=>0};
- Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true,Voice:activeVoice,StaffIndex:activeStaff);
+ Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true,Voice:activeVoice,StaffIndex:activeStaff,TabString:activeString,Fret:activeFret,DrumPitch:activeDrum);
  void Insert(int step){var n=Make(step);int m=VoiceTimeline.NextMeasure(score,activeVoice,n.Ticks,activeStaff);if(m>=systemRows*3||!VoiceTimeline.Fits(score,m,activeVoice,n.Ticks,activeStaff)){Status.Text="Confirmá y agregá otro pentagrama o revisá la duración.";return;}Remember();VoiceTimeline.Pin(score);score.Notes.Add(n with{Measure=m});selected=score.Notes.Count-1;Draw();}
  void InsertAtEnd(object s,RoutedEventArgs e)=>Insert(4);
  void StaffDown(object s,MouseButtonEventArgs e){CloseRadial();var p=e.GetPosition(Staff);var bar=FindBar(p);if(bar>=0){dragBar=bar;dragStart=p;Staff.CaptureMouse();return;}if(tupletPick){PickTuplet(p);return;}if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){ToggleMulti(p);return;}multi.Clear();if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=(p-new Point(h.X,h.Y)).Length;if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();return;}InsertAtPoint(p);}
  void StaffUp(object s,MouseButtonEventArgs e){if(dragBar>=0){int b=dragBar;dragBar=-1;CommitBar(b,e.GetPosition(Staff).X);Staff.ReleaseMouseCapture();Draw();return;}int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count&&(e.GetPosition(Staff)-dragStart).Length>3){MoveAtPoint(index,e.GetPosition(Staff));}Staff.ReleaseMouseCapture();Draw();}
  void LostCapture(object s,MouseEventArgs e){dragIndex=-1;dragBar=-1;}
  void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
- void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,Lyric=old.Lyric,Harmony=old.Harmony,Ornament=old.Ornament,Fermata=old.Fermata,StemDirection=old.StemDirection,BeamMode=old.BeamMode,Voice=old.Voice,StaffIndex=old.StaffIndex,Measure=old.Measure,Horizontal=old.Horizontal,TupletActual=old.TupletActual,TupletNormal=old.TupletNormal,TupletGroup=old.TupletGroup};Draw();}
+ void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;Remember();var old=score.Notes[selected];score.Notes[selected]=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,Lyric=old.Lyric,Harmony=old.Harmony,Ornament=old.Ornament,Fermata=old.Fermata,StemDirection=old.StemDirection,BeamMode=old.BeamMode,Voice=old.Voice,StaffIndex=old.StaffIndex,TabString=old.TabString,Fret=old.Fret,DrumPitch=old.DrumPitch,Measure=old.Measure,Horizontal=old.Horizontal,TupletActual=old.TupletActual,TupletNormal=old.TupletNormal,TupletGroup=old.TupletGroup};Draw();}
  void DeleteSelected(object s,RoutedEventArgs e){if(multi.Count>0){DeleteMulti();return;}if(selected<0)return;Remember();score.Notes.RemoveAt(selected);selected=-1;Draw();}
  void Transpose(object s,RoutedEventArgs e){Move(int.Parse((string)((Button)s).Tag));}
  void Move(int delta){if(selected<0||score.Notes[selected].Rest)return;Remember();var n=score.Notes[selected];score.Notes[selected]=n with{Step=Math.Clamp(n.Step+delta,-8,16)};Draw();}
@@ -101,7 +103,7 @@ public partial class MainWindow : Window {
  MidiPlayer Audio()=>midi??=new MidiPlayer();
  int Pitch(int step,int accidental){int baseD=PitchRules.Baseline(score.ClefAt(activeStaff));int d=baseD+step;int degree=((d%7)+7)%7;int octave=(int)Math.Floor(d/7.0);int[] semis={0,2,4,5,7,9,11};int[] sharp={3,0,4,1,5,2,6},flat={6,2,5,1,4,0,3};int shift=accidental!=0?PitchRules.Explicit(accidental):score.Key>0&&sharp.Take(score.Key).Contains(degree)?1:score.Key<0&&flat.Take(-score.Key).Contains(degree)?-1:0;return Math.Clamp(12+octave*12+semis[degree]+shift,0,127);}
  Dictionary<int,Dictionary<int,int>> resolved=new();
- int[] Pitches(Note n){int index=score.Notes.FindIndex(v=>ReferenceEquals(v,n));if(index>=0&&resolved.TryGetValue(index,out var p))return p.Select(v=>PitchRules.Midi(score.ClefAt(n.StaffIndex),v.Key,v.Value)).Distinct().OrderBy(v=>v).ToArray();return n.Rest?Array.Empty<int>():new[]{Pitch(n.Step,n.Accidental)};}
+ int[] Pitches(Note n){if(n.Rest)return Array.Empty<int>();string kind=StaffKind(n.StaffIndex);if(InstrumentRules.IsTab(kind))return new[]{InstrumentRules.TabPitch(kind,n.TabString,n.Fret)};if(kind=="Drums")return new[]{n.DrumPitch};int index=score.Notes.FindIndex(v=>ReferenceEquals(v,n));if(index>=0&&resolved.TryGetValue(index,out var p))return p.Select(v=>PitchRules.Midi(score.ClefAt(n.StaffIndex),v.Key,v.Value)).Distinct().OrderBy(v=>v).ToArray();return n.Rest?Array.Empty<int>():new[]{Pitch(n.Step,n.Accidental)};}
  bool ValidTie(int a,int b)=>score.Notes[a].StaffIndex==score.Notes[b].StaffIndex&&score.Notes[a].Voice==score.Notes[b].Voice&&!score.Notes[a].Rest&&!score.Notes[b].Rest&&Pitches(score.Notes[a]).SequenceEqual(Pitches(score.Notes[b]));
  int Velocity(Note n)=>n.Dynamic switch{"pp"=>40,"p"=>55,"f"=>100,"ff"=>120,_=>80};
  async void Play(object s,RoutedEventArgs e){if(playback!=null&&!paused)return;if(Polyphonic){await PlayVoices();return;}try{var player=Audio();player.Program(score.Instrument);var tokenSource=new CancellationTokenSource();playback=tokenSource;paused=false;var token=tokenSource.Token;var order=Notarium.Core.RhythmRules.RepeatOrder(score,Measures());int start=Math.Clamp(resumeIndex,0,order.Count);int tempo=score.Tempo;var list=order.Select(i=>score.Notes[i]).ToArray();decimal ticks=list.Take(start).Sum(n=>n.Ticks);var held=new HashSet<int>();

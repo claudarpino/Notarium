@@ -51,3 +51,6 @@ Windows y .NET 10 SDK: `dotnet run --project src/Notarium.App`. GitHub Actions p
 
 ## 0.9.4 — intercambio multipentagrama
 Exportación MusicXML de orquesta en partes independientes y piano en una parte con dos pentagramas, numeración de voces por pentagrama y compensación de compases incompletos. Teclado inferior adaptado a clave y canal activo. Importación multiparte y tablatura/percusión siguen pendientes. Validación con editores externos pendiente.
+
+## 0.9.5 — tablatura y batería experimental
+Tablaturas de guitarra de seis cuerdas y bajo de cuatro, afinación estándar, trastes 0–24, entrada de batería con mapa MIDI General MIDI y canal 10. Renderizado básico y audio/MIDI; no hay acordes de tablatura, técnicas extendidas ni MusicXML de estos instrumentos. Auditoría y pruebas visuales pendientes.

@@ -7,7 +7,7 @@ using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
  int activeVoice=1;bool printingVoices;
- bool Polyphonic=>score.StaffCount>1||score.Notes.Any(n=>n.Voice!=1)||Enumerable.Range(0,4).Any(v=>VoiceProgram(v)!=score.Instrument||VoiceVolume(v)!=100);
+ bool Polyphonic=>Enumerable.Range(0,score.StaffCount).Any(i=>StaffKind(i)!="Standard")||score.StaffCount>1||score.Notes.Any(n=>n.Voice!=1)||Enumerable.Range(0,4).Any(v=>VoiceProgram(v)!=score.Instrument||VoiceVolume(v)!=100);
  void VoiceChanged(object s,SelectionChangedEventArgs e){if(VoiceSelector==null)return;activeVoice=Math.Max(1,VoiceSelector.SelectedIndex+1);if(Staff!=null&&IsLoaded){selected=-1;multi.Clear();Draw();}}
  Brush VoiceInk(Note n)=>printingVoices||!Polyphonic?Brushes.Black:n.Voice switch{1=>Brushes.RoyalBlue,2=>Brushes.Firebrick,3=>Brushes.SeaGreen,_=>Brushes.DarkViolet};
  bool StemUp(Note n)=>n.StemDirection==1||n.StemDirection==0&&(Polyphonic?n.Voice%2==1:n.Step<4);

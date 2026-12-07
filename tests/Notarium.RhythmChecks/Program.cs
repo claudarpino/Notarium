@@ -15,3 +15,4 @@ var repeatScore=new Score();repeatScore.BarStyles[1]="Fin repetición";repeatSco
 repeatScore.Endings.Clear();repeatScore.RepeatCounts[1]=3;Check(RhythmRules.RepeatMeasures(repeatScore,3).SequenceEqual(new[]{0,1,0,1,0,1,2}),"three passes");
 
 var ensemble=new Score{Staves=new(){new("Piano MD","Sol",0),new("Piano MI","Fa",0)},Notes=new(){new(4,4,StaffIndex:0,Measure:0),new(4,2,StaffIndex:1,Measure:0),new(5,4,StaffIndex:0,Measure:0)}};var et=VoiceTimeline.Build(ensemble);Check(et.Count(e=>e.Start==0)==2&&et.Single(e=>e.Index==2).Start==64,"independent staves");Check(VoiceTimeline.Fits(ensemble,0,1,128,1)&&!VoiceTimeline.Fits(ensemble,0,1,192,1),"staff capacity");
+Check(InstrumentRules.TabPitch("GuitarTab",1,0)==64&&InstrumentRules.TabPitch("GuitarTab",6,12)==52,"guitar tuning");Check(InstrumentRules.TabPitch("BassTab",4,0)==28,"bass tuning");Check(InstrumentRules.DrumStep(38)==4&&InstrumentRules.Cymbal(42),"drum mapping");
