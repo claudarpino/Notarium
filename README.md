@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.3 — agrupación rítmica y repeticiones
+Unión automática de 1–4 barras, grupos mixtos y barras parciales, pulsos configurables, silencios separan grupos. Repetición simple dos veces en reproducción y MIDI, exportación de barras y repeticiones MusicXML. Selección Ctrl+clic, Ctrl+A, copiar/pegar básico (sin grupos irregulares) y borrado. No admite repeticiones anidadas, casillas ni grabado avanzado; requiere pruebas Windows.
+
 ## 0.6.2 — posición y grupos irregulares
 Posición horizontal relativa al compás persistente, arrastre dentro del compás con Mayús para conservar altura, selección de grupos de figuras iguales mediante primer y último elemento, proporciones 2:3 a 9:8 y personalizadas, duración decimal y exportación MIDI aproximada y MusicXML. El modelo sigue redistribuyendo compases por duración; no hay voces independientes ni repetición sonora. Importación de grupos irregulares simple. Requiere pruebas.
 

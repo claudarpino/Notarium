@@ -6,6 +6,8 @@ public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted
 }
 public sealed class Score {
  public string Title {get;set;}="Nueva partitura";
+ public bool AutoBeam {get;set;}=true;
+ public string BeatGrouping {get;set;}="";
  public int ConfirmedSystems {get;set;}=1;
  public Dictionary<int,double> BarOffsets {get;set;}=new();
  public Dictionary<int,string> BarStyles {get;set;}=new();
