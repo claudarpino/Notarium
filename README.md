@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.6.2 — posición y grupos irregulares
+Posición horizontal relativa al compás persistente, arrastre dentro del compás con Mayús para conservar altura, selección de grupos de figuras iguales mediante primer y último elemento, proporciones 2:3 a 9:8 y personalizadas, duración decimal y exportación MIDI aproximada y MusicXML. El modelo sigue redistribuyendo compases por duración; no hay voces independientes ni repetición sonora. Importación de grupos irregulares simple. Requiere pruebas.
+
 ## 0.6.1 — globos flotantes y apariencia clásica
 Cinco globos pequeños de colores pastel por categoría, acciones directas, submenús para herramientas complejas, cierre al salir del área flotante (550 ms), menú reducido para silencios. Tema claro clásico por defecto, barra superior compacta y paleta lateral más estrecha. Conserva las funciones anteriores. El ajuste en bordes depende de la colocación de Popup de WPF; requiere verificación visual en Windows.
 
