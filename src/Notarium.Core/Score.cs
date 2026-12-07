@@ -1,5 +1,5 @@
 namespace Notarium.Core;
-public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null, int BeamMode=0, int Voice=1, int? Measure=null)
+public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null, int BeamMode=0, int Voice=1, int? Measure=null, string Lyric="", string Harmony="", string Ornament="", bool Fermata=false)
 {
  public int BaseTicks => (256/Duration)*(DoubleDotted?7:Dotted?6:4)/4;
  public decimal Ticks => (decimal)BaseTicks*TupletNormal/Math.Max(1,TupletActual);
@@ -8,6 +8,8 @@ public sealed class Score {
  public string Title {get;set;}="Nueva partitura";
  public int[] VoicePrograms {get;set;}=new[]{-1,-1,-1,-1};
  public int[] VoiceVolumes {get;set;}=new[]{100,100,100,100};
+ public Dictionary<int,int> Endings {get;set;}=new();
+ public Dictionary<int,int> RepeatCounts {get;set;}=new();
  public string Composer {get;set;}="";
  public string Subtitle {get;set;}="";
  public decimal PickupTicks {get;set;}

@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.9.0 — anotaciones y distribución
+Letra por nota, cifrado textual, calderón, ornamentos gráficos, casillas de un compás y número de repeticiones configurable. Motor de repeticiones simple compartido por audio y MIDI. Exportación parcial de anotaciones a MusicXML. Instalador local por PowerShell incluido en artefacto. No hay repeticiones anidadas ni interpretación sonora de ornamentos, doble pentagrama, tablatura o percusión. No es 1.0 estable.
+
 ## 0.8.5 — bloque de edición y recuperación
 Plantillas monoinstrumentales, transposición diatónica, mezclador por voz (programa y volumen), guardado atómico y recuperación local periódica, importación MusicXML básica de hasta cuatro voces en una parte. No incluye piano de doble pentagrama, tablatura ni orquestación completa; no es una versión estable. La importación no admite huecos forward ni cambios internos de configuración.
 

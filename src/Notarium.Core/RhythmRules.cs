@@ -17,10 +17,15 @@ public static class RhythmRules {
  if(Levels(n)==0||n.BeamMode==2){Flush();prev=-1;}else{bool force=n.BeamMode==1&&run.Count>0;if(n.BeamMode==3||!force&&(!s.AutoBeam||!fits||beat!=prev||group!=n.TupletGroup))Flush();run.Add(i);prev=beat;group=n.TupletGroup;}pos+=n.Ticks;}Flush();}
  }return result;
  }
- public static List<int> RepeatOrder(Score s,List<List<int>> measures){
- var order=new List<int>();int start=0;for(int m=0;m<measures.Count;m++){order.AddRange(measures[m]);s.BarStyles.TryGetValue(m,out var style);
- if(style=="Fin repetición"||style=="Ambas repeticiones"){for(int j=start;j<=m;j++)order.AddRange(measures[j]);start=m+1;}
+ public static List<int> RepeatMeasures(Score s,int count){
+ var order=new List<int>();int start=0;
+ for(int m=0;m<count;m++){s.BarStyles.TryGetValue(m,out var style);bool end=style=="Fin repetición"||style=="Ambas repeticiones";
+ if(s.Endings.GetValueOrDefault(m)!=2)order.Add(m);
+ if(end){int passes=Math.Clamp(s.RepeatCounts.GetValueOrDefault(m,2),2,8);
+ for(int pass=2;pass<=passes;pass++){for(int j=start;j<=m;j++){int ending=s.Endings.GetValueOrDefault(j);if(ending==0||ending==1&&pass<passes||ending==2&&pass==passes)order.Add(j);}}
+ start=m+1;}
+ if(s.Endings.GetValueOrDefault(m)==2&&!end)order.Add(m);
  if(style=="Inicio repetición"||style=="Ambas repeticiones")start=m+1;
- }return order;
- }
+ }return order;}
+ public static List<int> RepeatOrder(Score s,List<List<int>> measures)=>RepeatMeasures(s,measures.Count).SelectMany(m=>measures[m]).ToList();
 }

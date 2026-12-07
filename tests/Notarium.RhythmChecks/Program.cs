@@ -11,3 +11,5 @@ var pickup=new Score{PickupTicks=64,Notes=Enumerable.Repeat(new Note(4,8),10).To
 var mixed=new Score{Notes=new(){new(4,8),new(5,16),new(6,16)}};Check(RhythmRules.BeamGroups(mixed,MeasureLayout.Measures(mixed)).Single().Length==3,"mixed durations");
 
 var poly=new Score{Notes=new(){new(5,4,Voice:1,Measure:0),new(6,4,Voice:1,Measure:0),new(2,2,Voice:2,Measure:0),new(0,1,Voice:3,Measure:0)}};var events=VoiceTimeline.Build(poly);Check(events.Count==4&&events.Count(e=>e.Start==0)==3&&events.All(e=>e.Measure==0),"independent voices");Check(VoiceTimeline.Fits(poly,0,2,128)&&!VoiceTimeline.Fits(poly,0,3,64),"independent capacity");
+var repeatScore=new Score();repeatScore.BarStyles[1]="Fin repetición";repeatScore.Endings[1]=1;repeatScore.Endings[2]=2;Check(RhythmRules.RepeatMeasures(repeatScore,3).SequenceEqual(new[]{0,1,0,2}),"first and second ending");
+repeatScore.Endings.Clear();repeatScore.RepeatCounts[1]=3;Check(RhythmRules.RepeatMeasures(repeatScore,3).SequenceEqual(new[]{0,1,0,1,0,1,2}),"three passes");

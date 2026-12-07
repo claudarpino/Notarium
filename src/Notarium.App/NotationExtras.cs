@@ -1,0 +1,10 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Notarium.Core;
+namespace Notarium.App;
+public partial class MainWindow {
+ void EditAnnotations(object s,RoutedEventArgs e){if(selected<0||selected>=score.Notes.Count)return;var n=score.Notes[selected];var panel=new StackPanel{Margin=new Thickness(16),Width=290};panel.Children.Add(new TextBlock{Text="Letra (sílaba)"});var lyric=new TextBox{Text=n.Lyric};panel.Children.Add(lyric);panel.Children.Add(new TextBlock{Text="Cifrado armónico",Margin=new Thickness(0,8,0,0)});var harmony=new TextBox{Text=n.Harmony};panel.Children.Add(harmony);panel.Children.Add(new TextBlock{Text="Ornamento",Margin=new Thickness(0,8,0,0)});var values=new[]{"","Trino","Mordente","Mordente invertido","Grupeto"};var orn=new ComboBox{ItemsSource=values,SelectedIndex=Math.Max(0,Array.IndexOf(values,n.Ornament))};panel.Children.Add(orn);var fermata=new CheckBox{Content="Calderón",IsChecked=n.Fermata,Margin=new Thickness(0,8,0,0)};panel.Children.Add(fermata);var w=ToolDialog("Anotaciones musicales",panel);var b=new Button{Content="Aplicar",Margin=new Thickness(0,12,0,0)};panel.Children.Add(b);b.Click+=(_,_)=>{Remember();score.Notes[selected]=n with{Lyric=lyric.Text,Harmony=harmony.Text,Ornament=(string?)orn.SelectedItem??"",Fermata=fermata.IsChecked==true};Draw();w.Close();};w.ShowDialog();}
+ void DrawAnnotations(Note n,double x,double y,double top,Brush ink){if(!string.IsNullOrWhiteSpace(n.Lyric))Label(n.Lyric,x-5,top+67,12,ink);if(!string.IsNullOrWhiteSpace(n.Harmony))Label(n.Harmony,x-5,top-44,13,ink);if(n.Fermata)Label("𝄐",x-8,Math.Min(y-48,top-25),21,ink,"Segoe UI Symbol");if(!string.IsNullOrEmpty(n.Ornament))Label(n.Ornament switch{"Trino"=>"tr","Mordente"=>"𝆝","Mordente invertido"=>"𝆜","Grupeto"=>"𝆗",_=>""},x-5,Math.Min(y-36,top-13),17,ink,"Segoe UI Symbol");}
+ void DrawEnding(int m,double left,double right,double top){if(!score.Endings.TryGetValue(m,out int ending)||ending<1||ending>2)return;double y=top-38;Line(left+2,y,left+2,y+12);Line(left+2,y,right-2,y);if(ending==1)Line(right-2,y,right-2,y+12);Label(ending+".",left+6,y+1,11);}
+}
