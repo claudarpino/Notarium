@@ -1,6 +1,9 @@
 # Notarium
 Editor de partituras para Windows, offline, uso personal.
 
+## 0.9.3 — pentagramas múltiples experimentales
+Hasta 15 pentagramas con clave e instrumento MIDI individuales, selección de pentagrama, plantilla de piano Sol/Fa, cuatro voces por pentagrama y reproducción conjunta. En modo multipentagrama las voces de un instrumento comparten canal MIDI. MusicXML multipentagrama se bloquea explícitamente para evitar exportaciones incorrectas. Pendientes grabado profesional, tablatura, percusión y auditoría visual.
+
 ## 0.9.0 — anotaciones y distribución
 Letra por nota, cifrado textual, calderón, ornamentos gráficos, casillas de un compás y número de repeticiones configurable. Motor de repeticiones simple compartido por audio y MIDI. Exportación parcial de anotaciones a MusicXML. Instalador local por PowerShell incluido en artefacto. No hay repeticiones anidadas ni interpretación sonora de ornamentos, doble pentagrama, tablatura o percusión. No es 1.0 estable.
 
