@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $source = $PSScriptRoot
 if (-not (Test-Path (Join-Path $source 'Notarium.App.exe'))) { throw 'Extraiga primero todo el ZIP de Notarium.' }
+if (Get-Process -Name 'Notarium.App' -ErrorAction SilentlyContinue) { throw 'Cierre Notarium antes de instalar.' }
 $target = Join-Path $env:LOCALAPPDATA 'Programs\Notarium'
 New-Item -ItemType Directory -Force -Path $target | Out-Null
 Get-ChildItem -LiteralPath $source -Force | Where-Object { $_.Name -ne 'Install-Notarium.ps1' } | Copy-Item -Destination $target -Recurse -Force

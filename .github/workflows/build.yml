@@ -11,8 +11,15 @@ jobs:
       - run: dotnet run --project tests/Notarium.RhythmChecks -c Release
       - run: dotnet build src/Notarium.App -c Release
       - run: dotnet publish src/Notarium.App -c Release -r win-x64 --self-contained true -o publish
-      - run: Copy-Item installer/Install-Notarium.ps1 publish/
+      - run: Copy-Item installer/*.ps1 publish/
+      - name: Verify packaged executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path publish/Notarium.App.exe)) { throw 'Missing Windows executable' }
+          if (!(Test-Path publish/Install-Notarium.ps1)) { throw 'Missing installer' }
+          if (!(Test-Path publish/Uninstall-Notarium.ps1)) { throw 'Missing uninstaller' }
+          Get-FileHash publish/Notarium.App.exe -Algorithm SHA256 | Format-List | Out-File publish/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Notarium-win-x64
+          name: Notarium-0.9.9-RC1-win-x64
           path: publish/

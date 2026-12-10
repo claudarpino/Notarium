@@ -63,3 +63,6 @@ Caché de eventos rítmicos por redibujado, columnas compartidas entre pentagram
 
 ## 0.9.8 — auditoría parcial de integridad
 Validador central para apertura y recuperación; control de capacidad al modificar figuras y grupos irregulares; fijación de compases antes de modificar duraciones; corrección de vista previa por canal e instrumento; pruebas de deserialización y rechazo de datos inválidos. Auditoría no exhaustiva: quedan pruebas de interfaz Windows, exportación externa, recuperación real y reproducción con voces que comparten canal. No es una versión estable.
+
+## 0.9.9 RC1
+Candidata de distribución: control de notas MIDI compartidas, reanudación por evento en reproducción polifónica, validación antes de guardar, conservación del tipo de instrumento al editarlo, desinstalador y comprobación de empaquetado. Checklist en docs/RC1-TESTS.md. No es 1.0 estable; requiere validación real en Windows.
