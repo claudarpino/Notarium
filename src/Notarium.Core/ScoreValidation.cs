@@ -1,0 +1,16 @@
+namespace Notarium.Core;
+public static class ScoreValidation {
+ static readonly int[] Durations={1,2,4,8,16,32,64};
+ public static void Validate(Score s){
+ if(s.Staves==null||s.Staves.Count>15||s.Staves.Any(p=>p==null||p.Kind is not ("Standard" or "GuitarTab" or "BassTab" or "Drums")||p.Clef is not ("Sol" or "Fa" or "Do")||p.Program<0||p.Program>127))throw new InvalidDataException("Pentagramas inválidos.");
+ if(s.Numerator<1||s.Numerator>32||!Durations.Contains(s.Denominator)||s.PickupTicks<0||s.PickupTicks>=s.Capacity||Math.Abs((long)s.Key)>7||s.Tempo<20||s.Tempo>400||s.Instrument<0||s.Instrument>127||s.Clef is not ("Sol" or "Fa" or "Do")||s.ConfirmedSystems<1||s.ConfirmedSystems>3334)throw new InvalidDataException("Configuración inválida.");
+ if(s.Notes==null||s.Notes.Count>200000)throw new InvalidDataException("Cantidad de notas inválida.");
+ foreach(var n in s.Notes){if(n==null||n.StaffIndex<0||n.StaffIndex>=s.StaffCount||n.Voice<1||n.Voice>4||n.Measure is <0 or >10000||!Durations.Contains(n.Duration)||n.Step< -8||n.Step>16||n.Accidental is < -2 or >3||n.TupletActual<1||n.TupletActual>32||n.TupletNormal<1||n.TupletNormal>32||n.StemDirection is < -1 or >1||n.BeamMode is <0 or >3||n.Horizontal is double h&&(!double.IsFinite(h)||h<0||h>1)||n.Fret<0||n.Fret>24||n.TabString<1||n.TabString>(s.Staves.Count>n.StaffIndex&&s.Staves[n.StaffIndex].Kind=="BassTab"?4:6)||!InstrumentRules.DrumPitches.Contains(n.DrumPitch)||n.Chord!=null&&(n.Chord.Length>8||n.Chord.Any(v=>v==0||v< -14||v>14)))throw new InvalidDataException("Elemento musical inválido.");}
+ if(s.GrandStaff&&s.StaffCount!=2)throw new InvalidDataException("Piano de doble pentagrama inválido.");
+ if(s.BarOffsets==null||s.BarStyles==null||s.Endings==null||s.RepeatCounts==null)throw new InvalidDataException("Datos de compás ausentes.");
+ if(s.BarOffsets.Any(v=>v.Key<0||v.Key>10000||!double.IsFinite(v.Value))||s.BarStyles.Keys.Concat(s.Endings.Keys).Concat(s.RepeatCounts.Keys).Any(v=>v<0||v>10000))throw new InvalidDataException("Índice de compás inválido.");
+ if(VoiceTimeline.Build(s).Any(e=>e.Measure>10000))throw new InvalidDataException("Partitura demasiado extensa.");
+ }
+ public static bool CanReplace(Score s,int index,Note replacement){var e=VoiceTimeline.Build(s).First(v=>v.Index==index);return replacement.Ticks<=s.Notes[index].Ticks||VoiceTimeline.Fits(s,e.Measure,e.Voice,replacement.Ticks-s.Notes[index].Ticks,e.Staff);}
+ public static bool CanResizeGroup(Score s,IEnumerable<int> indices,int actual,int normal){var ids=indices.ToHashSet();return VoiceTimeline.Build(s).GroupBy(e=>(e.Measure,e.Staff,e.Voice)).All(g=>g.Sum(e=>ids.Contains(e.Index)?(decimal)s.Notes[e.Index].BaseTicks*normal/actual:e.Duration)<=s.CapacityAt(g.Key.Measure)+MeasureLayout.Epsilon);}
+}

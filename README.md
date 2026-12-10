@@ -60,3 +60,6 @@ Importación básica MusicXML multiparte y piano, voces por pentagrama, control 
 
 ## 0.9.7 — optimización y grabado
 Caché de eventos rítmicos por redibujado, columnas compartidas entre pentagramas, separación básica de cabezas simultáneas, índice de posiciones para barras, impresión en negro sin avisos de compás, compositor/subtítulo y numeración de páginas. La maquetación sigue usando tres compases por sistema y rasterización para imprimir. No es un motor de grabado profesional completo. Pruebas visuales pendientes.
+
+## 0.9.8 — auditoría parcial de integridad
+Validador central para apertura y recuperación; control de capacidad al modificar figuras y grupos irregulares; fijación de compases antes de modificar duraciones; corrección de vista previa por canal e instrumento; pruebas de deserialización y rechazo de datos inválidos. Auditoría no exhaustiva: quedan pruebas de interfaz Windows, exportación externa, recuperación real y reproducción con voces que comparten canal. No es una versión estable.
