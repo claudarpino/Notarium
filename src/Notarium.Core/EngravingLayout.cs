@@ -1,5 +1,13 @@
 namespace Notarium.Core;
 public static class EngravingLayout {
+ public static double[] ManualPositions(Score score,IReadOnlyList<int> ids,double[] automatic,double left,double right){
+ var xs=(double[])automatic.Clone();double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;
+ foreach(var lane in Enumerable.Range(0,ids.Count).GroupBy(j=>(score.Notes[ids[j]].StaffIndex,score.Notes[ids[j]].Voice))){
+ var positions=lane.ToArray();double gap=positions.Length>1?Math.Min(10,span/(positions.Length-1)):0;
+ for(int k=0;k<positions.Length;k++){int j=positions[k];var n=score.Notes[ids[j]];double target=n.Horizontal is double h&&double.IsFinite(h)?lo+Math.Clamp(h,0,1)*span:automatic[j];double lower=k==0?lo:xs[positions[k-1]]+gap;double upper=Math.Max(lower,hi-(positions.Length-1-k)*gap);xs[j]=Math.Clamp(target,lower,upper);}
+ }return xs;
+ }
+
  public static Dictionary<decimal,double> Columns(IEnumerable<decimal> starts,decimal capacity,double left,double right){
  var times=starts.Distinct().OrderBy(t=>t).ToArray();var result=new Dictionary<decimal,double>();if(times.Length==0)return result;
  double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;

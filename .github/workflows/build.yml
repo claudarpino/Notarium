@@ -21,5 +21,5 @@ jobs:
           Get-FileHash publish/Notarium.App.exe -Algorithm SHA256 | Format-List | Out-File publish/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: Notarium-0.9.9-RC1-win-x64
+          name: Notarium-0.9.9-RC2-win-x64
           path: publish/

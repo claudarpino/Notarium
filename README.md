@@ -66,3 +66,6 @@ Validador central para apertura y recuperación; control de capacidad al modific
 
 ## 0.9.9 RC1
 Candidata de distribución: control de notas MIDI compartidas, reanudación por evento en reproducción polifónica, validación antes de guardar, conservación del tipo de instrumento al editarlo, desinstalador y comprobación de empaquetado. Checklist en docs/RC1-TESTS.md. No es 1.0 estable; requiere validación real en Windows.
+
+## 0.9.9 RC2
+Arrastre con botón izquierdo sobre la nota seleccionada mediante botón derecho, incluso fuera del modo selección; Shift conserva altura. Las posiciones horizontales manuales se respetan también en polifonía. El desplazamiento conserva compás y duración, y no atraviesa notas vecinas de la misma voz. Validación visual pendiente.
