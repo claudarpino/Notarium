@@ -57,3 +57,6 @@ Tablaturas de guitarra de seis cuerdas y bajo de cuatro, afinación estándar, t
 
 ## 0.9.6 — compatibilidad
 Importación básica MusicXML multiparte y piano, voces por pentagrama, control de huecos internos, pegado con control de capacidad y validación de datos de instrumentos. Los formatos no representables se rechazan en lugar de alterar silenciosamente el ritmo. Pendientes importación de tablatura y percusión, cambios internos y pruebas de ida y vuelta con editores externos.
+
+## 0.9.7 — optimización y grabado
+Caché de eventos rítmicos por redibujado, columnas compartidas entre pentagramas, separación básica de cabezas simultáneas, índice de posiciones para barras, impresión en negro sin avisos de compás, compositor/subtítulo y numeración de páginas. La maquetación sigue usando tres compases por sistema y rasterización para imprimir. No es un motor de grabado profesional completo. Pruebas visuales pendientes.

@@ -9,9 +9,12 @@ public partial class MainWindow {
  int activeVoice=1;bool printingVoices;
  bool Polyphonic=>Enumerable.Range(0,score.StaffCount).Any(i=>StaffKind(i)!="Standard")||score.StaffCount>1||score.Notes.Any(n=>n.Voice!=1)||Enumerable.Range(0,4).Any(v=>VoiceProgram(v)!=score.Instrument||VoiceVolume(v)!=100);
  void VoiceChanged(object s,SelectionChangedEventArgs e){if(VoiceSelector==null)return;activeVoice=Math.Max(1,VoiceSelector.SelectedIndex+1);if(Staff!=null&&IsLoaded){selected=-1;multi.Clear();Draw();}}
- Brush VoiceInk(Note n)=>printingVoices||!Polyphonic?Brushes.Black:n.Voice switch{1=>Brushes.RoyalBlue,2=>Brushes.Firebrick,3=>Brushes.SeaGreen,_=>Brushes.DarkViolet};
- bool StemUp(Note n)=>n.StemDirection==1||n.StemDirection==0&&(Polyphonic?n.Voice%2==1:n.Step<4);
- double[] VoicePositions(List<int> ids,int measure,double left,double right){if(!Polyphonic)return MeasureLayout.Positions(ids.Select(i=>score.Notes[i]).ToArray(),left,right);var map=VoiceTimeline.Build(score).Where(e=>e.Measure==measure).ToDictionary(e=>e.Index);return ids.Select(i=>left+16+(double)(map[i].Start/Math.Max(1,score.CapacityAt(measure)))*(right-left-32)).ToArray();}
+ Brush VoiceInk(Note n)=>printingVoices||!drawingPolyphonic?Brushes.Black:n.Voice switch{1=>Brushes.RoyalBlue,2=>Brushes.Firebrick,3=>Brushes.SeaGreen,_=>Brushes.DarkViolet};
+ bool StemUp(Note n)=>n.StemDirection==1||n.StemDirection==0&&(drawingPolyphonic?n.Voice%2==1:n.Step<4);
+ Dictionary<int,VoiceEvent> engravingEvents=new();Dictionary<int,decimal[]> engravingTimes=new();Dictionary<int,double> engravingOffsets=new();
+ bool drawingPolyphonic;
+ void PrepareEngraving(){drawingPolyphonic=Polyphonic;var events=VoiceTimeline.Build(score);engravingEvents=events.ToDictionary(v=>v.Index);engravingTimes=events.GroupBy(v=>v.Measure).ToDictionary(g=>g.Key,g=>g.Select(v=>v.Start).Distinct().OrderBy(t=>t).ToArray());engravingOffsets=EngravingLayout.HeadOffsets(score,events);}
+ double[] VoicePositions(List<int> ids,int measure,double left,double right){if(!drawingPolyphonic)return MeasureLayout.Positions(ids.Select(i=>score.Notes[i]).ToArray(),left,right);var columns=EngravingLayout.Columns(engravingTimes.GetValueOrDefault(measure,Array.Empty<decimal>()),score.CapacityAt(measure),left,right-20);return ids.Select(i=>columns[engravingEvents[i].Start]+engravingOffsets.GetValueOrDefault(i)).ToArray();}
  string MetadataText()=>string.Join(" · ",new[]{score.Subtitle,score.Composer}.Where(v=>!string.IsNullOrWhiteSpace(v)));
  void ApplyMetadata(object s,RoutedEventArgs e){Remember();score.Composer=ComposerBox.Text;score.Subtitle=SubtitleBox.Text;MetadataLine.Text=MetadataText();}
  List<(decimal Time,int Index,bool On)> VoiceSchedule(){var events=new List<(decimal,int,bool)>();var timeline=VoiceTimeline.Build(score);var measures=Measures();decimal cursor=0;

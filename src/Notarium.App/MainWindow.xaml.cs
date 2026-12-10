@@ -25,7 +25,7 @@ public partial class MainWindow : Window {
  // Measures are sequential; an overlong event starts the next measure and is flagged if it cannot fit.
  List<List<int>> Measures()=>MeasureLayout.Measures(score);
  void Draw(){
- Staff.Children.Clear();hits.Clear();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;
+ Staff.Children.Clear();hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  for(int staff=0;staff<score.StaffCount;staff++){
@@ -44,12 +44,12 @@ public partial class MainWindow : Window {
  var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Sum(i=>score.Notes[i].Ticks)).DefaultIfEmpty(0).Max();
  if(sum<score.CapacityAt(mi)-0.00000001m && ids.Count>0)incomplete++;if(sum>score.CapacityAt(mi)+0.00000001m)overflow++;
  if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,Brushes.DimGray);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,Brushes.DimGray);
- if(sum>score.CapacityAt(mi))Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
- else if(sum<score.CapacityAt(mi) && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
+ if(!printingVoices&&sum>score.CapacityAt(mi))Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
+ else if(!printingVoices&&sum<score.CapacityAt(mi) && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
  var positions=VoicePositions(ids,mi,left,right);
  for(int j=0;j<ids.Count;j++){
- int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(Polyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
- Brush ink=i==playing?Brushes.SeaGreen:(i==selected||multi.Contains(i))?Brushes.DodgerBlue:VoiceInk(n);if(!n.Rest&&InstrumentRules.IsTab(kind))y=top+(Math.Clamp(n.TabString,1,lineCount)-1)*10;else if(!n.Rest&&kind=="Drums")y=bottom-InstrumentRules.DrumStep(n.DrumPitch)*5;hits.Add((i,x,y));
+ int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(drawingPolyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
+ Brush ink=printingVoices?Brushes.Black:i==playing?Brushes.SeaGreen:(i==selected||multi.Contains(i))?Brushes.DodgerBlue:VoiceInk(n);if(!n.Rest&&InstrumentRules.IsTab(kind))y=top+(Math.Clamp(n.TabString,1,lineCount)-1)*10;else if(!n.Rest&&kind=="Drums")y=bottom-InstrumentRules.DrumStep(n.DrumPitch)*5;hits.Add((i,x,y));
  if(n.Rest){if(n.Duration<=2)Rect(x-6,n.Duration==1?top+10:top+15,12,5,ink);else Label(n.Duration==4?"𝄽":n.Duration==8?"𝄾":n.Duration==16?"𝄿":n.Duration==32?"𝅀":"𝅁",x-8,y-22,30,ink,"Segoe UI Symbol");}
  else if(InstrumentRules.IsTab(kind)){Rect(x-8,y-8,16,16,Brushes.White);Label(n.Fret.ToString(),x-6,y-10,14,ink);if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+7,y,x+7,top-12,ink,1.2);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+7,top-12+jj*5,x+15,top-4+jj*5,ink,1.3);}}
  else if(kind=="Drums"){if(InstrumentRules.Cymbal(n.DrumPitch)){Line(x-5,y-4,x+5,y+4,ink,1.7);Line(x-5,y+4,x+5,y-4,ink,1.7);}else{var head=new Ellipse{Width=11,Height=8,Fill=ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-5);Canvas.SetTop(head,y-4);Staff.Children.Add(head);}if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+5,y,x+5,y-32,ink,1.3);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+5,y-32+jj*5,x+13,y-24+jj*5,ink,1.3);}}
@@ -66,7 +66,7 @@ public partial class MainWindow : Window {
  }
  }
  }foreach(var lane in hits.GroupBy(h=>(score.Notes[h.Index].StaffIndex,score.Notes[h.Index].Voice))){var laneHits=lane.ToArray();for(int j=0;j+1<laneHits.Length;j++){var a=laneHits[j];var b=laneHits[j+1];var n=score.Notes[a.Index];if(((n.Tie&&ValidTie(a.Index,b.Index))||n.Slur)&&Math.Abs(a.Y-b.Y)<120 && b.X>a.X){var geo=new PathGeometry();var fig=new PathFigure{StartPoint=new Point(a.X,a.Y+10)};fig.Segments.Add(new QuadraticBezierSegment(new Point((a.X+b.X)/2,Math.Max(a.Y,b.Y)+25),new Point(b.X,b.Y+10),true));geo.Figures.Add(fig);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geo,Stroke=Brushes.Black,StrokeThickness=1.2,IsHitTestVisible=false});}}
- }DrawBeams();DrawTuplets();
+ }BuildHitIndex();DrawBeams();DrawTuplets();
  Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";

@@ -1,0 +1,23 @@
+namespace Notarium.Core;
+public static class EngravingLayout {
+ public static Dictionary<decimal,double> Columns(IEnumerable<decimal> starts,decimal capacity,double left,double right){
+ var times=starts.Distinct().OrderBy(t=>t).ToArray();var result=new Dictionary<decimal,double>();if(times.Length==0)return result;
+ double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;
+ double gap=times.Length>1?Math.Min(18,span/(times.Length-1)):0;
+ for(int i=0;i<times.Length;i++){double desired=lo+(double)Math.Clamp(times[i]/Math.Max(1,capacity),0,1)*span;double lower=i==0?lo:result[times[i-1]]+gap;double upper=Math.Max(lower,hi-(times.Length-1-i)*gap);result[times[i]]=Math.Clamp(desired,lower,upper);}
+ return result;
+ }
+ public static Dictionary<int,double> HeadOffsets(Score score,IEnumerable<VoiceEvent> events){
+ var result=new Dictionary<int,double>();
+ foreach(var cluster in events.GroupBy(e=>(e.Measure,e.Staff,e.Start))){
+ var occupied=new List<(int Step,double Offset)>();
+ foreach(var e in cluster.OrderBy(e=>e.Voice)){var n=score.Notes[e.Index];if(n.Rest)continue;
+ var steps=new[]{n.Step}.Concat((n.Chord??Array.Empty<int>()).Select(v=>n.Step+v)).ToArray();
+ if(score.Staves.Count>e.Staff&&InstrumentRules.IsTab(score.Staves[e.Staff].Kind))steps=new[]{n.TabString*2};
+ else if(score.Staves.Count>e.Staff&&score.Staves[e.Staff].Kind=="Drums")steps=new[]{InstrumentRules.DrumStep(n.DrumPitch)};
+ double offset=0;while(occupied.Any(o=>Math.Abs(o.Offset-offset)<11&&steps.Any(s=>Math.Abs(s-o.Step)<=1)))offset+=12;
+ result[e.Index]=offset;foreach(int step in steps)occupied.Add((step,offset));
+ }}
+ return result;
+ }
+}
