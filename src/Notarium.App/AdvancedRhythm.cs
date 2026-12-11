@@ -9,7 +9,7 @@ public partial class MainWindow {
  void ApplyBeaming(object s,RoutedEventArgs e){var str=BeatGroups.Text.Trim();if(str.Length>0){var a=str.Split('+');if(a.Any(v=>!int.TryParse(v,out int n)||n<1||n>32)||a.Sum(v=>int.Parse(v))!=score.Numerator){MessageBox.Show("Los grupos deben sumar el numerador del compás.");return;}}Remember();score.AutoBeam=BeamOption.IsChecked==true;score.BeatGrouping=str;Draw();}
  Dictionary<int,(int Index,double X,double Y)> hitIndex=new();
  void BuildHitIndex(){hitIndex=hits.ToDictionary(h=>h.Index);}
- void DrawBeams(){foreach(var g in beamGroups){if(g.Any(i=>!hitIndex.ContainsKey(i)))continue;var h=g.Select(i=>hitIndex[i]).ToArray();var ns=g.Select(i=>score.Notes[i]).ToArray();bool up=ns.FirstOrDefault(n=>n.StemDirection!=0)?.StemDirection is int d&&d!=0?d==1:drawingPolyphonic?ns[0].Voice%2==1:ns.SelectMany(n=>new[]{n.Step}.Concat((n.Chord??Array.Empty<int>()).Select(v=>v+n.Step))).Average()<4;
+ void DrawBeams(){foreach(var g in beamGroups){if(g.Any(i=>!hitIndex.ContainsKey(i)))continue;var h=g.Select(i=>hitIndex[i]).ToArray();var ns=g.Select(i=>score.Notes[i]).ToArray();bool up=ns.FirstOrDefault(n=>n.StemDirection!=0)?.StemDirection is int d&&d!=0?d==1:ns[0].Voice==1;
  double[] xx=h.Select(v=>v.X+(up?5:-5)).ToArray();double[] outer=h.Select((v,j)=>v.Y-5*(up?Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()):Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()))).ToArray();
  double slope=Math.Clamp(outer[^1]-outer[0],-10,10)/Math.Max(1,xx[^1]-xx[0]);double y=up?outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Min()-34:outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Max()+34;
  double Y(int j,int level)=>y+slope*(xx[j]-xx[0])+(up?1:-1)*5.5*(level-1);
