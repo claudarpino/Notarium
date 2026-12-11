@@ -17,7 +17,7 @@ public partial class MainWindow {
  if(style=="Simple"){Line(x,top,x,bottom,null,1.2);return;}
  bool left=style=="Fin repetición"||style=="Ambas repeticiones",right=style=="Inicio repetición"||style=="Ambas repeticiones";
  Line(x-3,top,x-3,bottom,null,right?3:1.2);Line(x+3,top,x+3,bottom,null,left||style=="Final"?3:1.2);
- foreach(double dx in new[]{-10.0,10.0})if(dx<0?left:right){foreach(double dy in new[]{15.0,25.0}){var dot=new Ellipse{Width=4,Height=4,Fill=Brushes.Black,IsHitTestVisible=false};Canvas.SetLeft(dot,x+dx-2);Canvas.SetTop(dot,top+dy-2);Staff.Children.Add(dot);}}
+ foreach(double dx in new[]{-10.0,10.0})if(dx<0?left:right){foreach(double dy in new[]{15.0,25.0}){var dot=new Ellipse{Width=4,Height=4,Fill=ScoreInk,IsHitTestVisible=false};Canvas.SetLeft(dot,x+dx-2);Canvas.SetTop(dot,top+dy-2);Staff.Children.Add(dot);}}
  }
  int FindBar(Point p){foreach(var b in barHits)if(Math.Abs(p.X-b.X)<=7&&p.Y>=b.Top-5&&p.Y<=b.Top+45)return b.Index;return -1;}
  void CommitBar(int i,double x){if(i%3==2)return;double start=99+Math.Abs(score.Key)*11,w=(778-start)/3;double standard=start+(i%3+1)*w;var m=measureHits.FirstOrDefault(z=>z.Index==i);var next=measureHits.FirstOrDefault(z=>z.Index==i+1);double min=m.Left+40,max=next.Right-40;if(min>max)return;double target=Math.Clamp(x,min,max);Remember();score.BarOffsets[i]=Math.Clamp(target-standard,-w*.25,w*.25);}
