@@ -51,3 +51,7 @@ var bassVoices = MusicXmlVoiceMap.Build(new[]{"8","5","7"},2);
 Check(bassVoices["8"]==4 && bassVoices["5"]==1 && bassVoices["7"]==3,"piano lower staff voice identity");
 var namedVoices = MusicXmlVoiceMap.Build(new[]{"upper","1","4"},1);
 Check(namedVoices["upper"]==2 && namedVoices["1"]==1 && namedVoices["4"]==4,"external voice labels preserve numbered lanes");
+
+Check(PitchRules.ImportedAccidental(0,0,false)==0 && PitchRules.ImportedAccidental(1,1,false)==0,"omit implied accidentals on import");
+Check(PitchRules.ImportedAccidental(0,1,false)==2 && PitchRules.ImportedAccidental(0,0,true)==2,"retain cancellation and written natural");
+Check(PitchRules.ImportedAccidental(2,0,false)==3 && PitchRules.ImportedAccidental(-2,0,false)==-2,"preserve double accidentals");

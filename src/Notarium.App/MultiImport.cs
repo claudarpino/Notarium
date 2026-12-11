@@ -22,17 +22,22 @@ public partial class MainWindow {
      .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.Build(
          group.Select(note => (string?)note.Element("voice") ?? "1"), group.Key));
  int measure=-1;
- foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
+ foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var accidentals = new Dictionary<(int Staff, int Step), int>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
  if(el.Name=="backup"||el.Name=="forward"){decimal delta=((decimal?)el.Element("duration")??0)*64/div;cursor+=el.Name=="backup"?-delta:delta;if(cursor<0)throw new InvalidDataException("Desplazamiento inválido.");continue;}if(el.Name!="note")continue;
  int staff=((int?)el.Element("staff")??1)-1+offset;if(staff<offset||staff>=offset+count)throw new InvalidDataException("Pentagrama inválido.");string raw=(string?)el.Element("voice")??"1";int voice=voicesByStaff[staff-offset+1][raw];var lane=(staff,voice);bool chord=el.Element("chord")!=null,rest=el.Element("rest")!=null;decimal length=((decimal?)el.Element("duration")??0)*64/div;
  if(length<=0||el.Element("grace")!=null)throw new InvalidDataException("Duración o nota de adorno no compatible.");
  int type=Array.IndexOf(XmlTypes,(string?)el.Element("type"));if(type<0&&rest&&length==next.Capacity)type=0;if(type<0)throw new InvalidDataException("Figura no compatible.");
  int dots=el.Elements("dot").Count(),actual=(int?)el.Element("time-modification")?.Element("actual-notes")??1,normal=(int?)el.Element("time-modification")?.Element("normal-notes")??1;
- int step=4,acc=0;if(!rest){var pitch=el.Element("pitch")??throw new InvalidDataException("Altura ausente.");int degree=Array.IndexOf(XmlSteps,(string?)pitch.Element("step")),alt=(int?)pitch.Element("alter")??0;if(degree<0||alt< -2||alt>2)throw new InvalidDataException("Altura inválida.");step=7*((int?)pitch.Element("octave")??4)+degree-PitchRules.Baseline(next.ClefAt(staff));acc=alt==0?2:alt==2?3:alt;}
+ int step=4,acc=0;if(!rest){var pitch=el.Element("pitch")??throw new InvalidDataException("Altura ausente.");int degree=Array.IndexOf(XmlSteps,(string?)pitch.Element("step")),alt=(int?)pitch.Element("alter")??0;if(degree<0||alt< -2||alt>2)throw new InvalidDataException("Altura inválida.");step=7*((int?)pitch.Element("octave")??4)+degree-PitchRules.Baseline(next.ClefAt(staff));int expected = accidentals.GetValueOrDefault((staff,step), PitchRules.KeyAlter(next.Key,degree));
+ if (chord && alt != expected) throw new InvalidDataException("Alteración individual de acorde no compatible.");
+ bool explicitSign = el.Element("accidental") != null;
+ bool endsTie = el.Elements("tie").Any(t => (string?)t.Attribute("type") == "stop");
+ acc = PitchRules.ImportedAccidental(alt,expected,explicitSign || endsTie);
+ if (!chord && acc != 0) accidentals[(staff,step)] = alt;}
  if(dots>2||actual<1||actual>32||normal<1||normal>32||step< -8||step>16)throw new InvalidDataException("Figura fuera del rango.");
  var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any());
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
- if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>14||prior.Ticks!=n.Ticks||PitchRules.Explicit(acc)!=PitchRules.KeyAlter(next.Key,((PitchRules.Baseline(next.ClefAt(staff))+step)%7+7)%7))throw new InvalidDataException("Acorde con alteración individual no compatible.");next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray()};continue;}
+ if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>14||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray()};continue;}
  decimal occupied=used.GetValueOrDefault(lane);if(Math.Abs(cursor-occupied)>0.0001m)throw new InvalidDataException("Huecos internos en una voz no compatibles; agregá silencios explícitos.");lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(n);
  }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
