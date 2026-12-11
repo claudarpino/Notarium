@@ -23,3 +23,24 @@ var full=new Score{Notes=new(){new(4,4,Measure:0),new(5,4,Measure:0),new(6,4,Mea
 var midiGate=new MidiGate();Check(midiGate.Start(0,60)&&!midiGate.Start(0,60)&&!midiGate.End(0,60)&&midiGate.End(0,60)&&!midiGate.End(0,60),"shared MIDI pitch reference count");Check(midiGate.Start(0,60)&&midiGate.Start(1,60)&&midiGate.End(0,60)&&midiGate.Active.Single()==(1,60),"independent MIDI channels");
 
 var manual=new Score{Notes=new(){new(4,4,Voice:1,Horizontal:.25),new(5,4,Voice:1,Horizontal:.75),new(6,4,Voice:2)}};var manualXs=EngravingLayout.ManualPositions(manual,new[]{0,1,2},new double[]{16,48,16},0,200);Check(manualXs[0]==58&&manualXs[1]==142&&manualXs[2]==16,"manual horizontal positions in polyphony");Check(manual.Notes[0].Ticks==64,"manual spacing preserves duration");
+
+var recoveryDirectory = Path.Combine(Path.GetTempPath(), "notarium-recovery-test-" + Guid.NewGuid().ToString("N"));
+using (var first = new RecoveryStore(recoveryDirectory))
+using (var second = new RecoveryStore(recoveryDirectory))
+{
+    first.PrepareWrite();
+    File.WriteAllText(first.SnapshotPath, "first");
+    second.Clear();
+    Check(File.Exists(first.SnapshotPath) && second.ReadLatest() == null, "live session recovery isolated");
+    second.PrepareWrite();
+    File.WriteAllText(second.SnapshotPath, "second");
+    second.Clear();
+    first.Dispose(); // Simulate loss of the process lock after an unexpected exit.
+    Check(second.ReadLatest() == "first", "abandoned recovery survives another session closing");
+    File.Delete(first.SnapshotPath);
+    string legacyPath = Path.Combine(recoveryDirectory, "recovery.notarium");
+    File.WriteAllText(legacyPath, "legacy");
+    Check(second.ReadLatest() == "legacy", "legacy recovery readable");
+    File.Delete(legacyPath);
+}
+Directory.Delete(recoveryDirectory);
