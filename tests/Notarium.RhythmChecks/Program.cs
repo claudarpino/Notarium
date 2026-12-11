@@ -44,3 +44,10 @@ using (var second = new RecoveryStore(recoveryDirectory))
     File.Delete(legacyPath);
 }
 Directory.Delete(recoveryDirectory);
+
+var trebleVoices = MusicXmlVoiceMap.Build(new[]{"3","1"},1);
+Check(trebleVoices["3"]==3 && trebleVoices["1"]==1,"sparse MusicXML voice identity");
+var bassVoices = MusicXmlVoiceMap.Build(new[]{"8","5","7"},2);
+Check(bassVoices["8"]==4 && bassVoices["5"]==1 && bassVoices["7"]==3,"piano lower staff voice identity");
+var namedVoices = MusicXmlVoiceMap.Build(new[]{"upper","1","4"},1);
+Check(namedVoices["upper"]==2 && namedVoices["1"]==1 && namedVoices["4"]==4,"external voice labels preserve numbered lanes");

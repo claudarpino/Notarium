@@ -17,10 +17,14 @@ public partial class MainWindow {
  int count=(int?)first.Element("staves")??1,offset=next.Staves.Count;if(count<1||offset+count>15)throw new InvalidDataException("Máximo 15 pentagramas.");
  var meta=root.Element("part-list")?.Elements("score-part").FirstOrDefault(e=>(string?)e.Attribute("id")== (string?)part.Attribute("id"));string name=(string?)meta?.Element("part-name")??"Instrumento";int program=((int?)meta?.Descendants("midi-program").FirstOrDefault()??1)-1;if(program<0||program>127)throw new InvalidDataException("Programa MIDI inválido.");
  for(int k=0;k<count;k++){var clef=first.Elements("clef").FirstOrDefault(e=>((int?)e.Attribute("number")??1)==k+1);string c=(string?)clef?.Element("sign") switch{"F"=>"Fa","C"=>"Do","G" or null=>"Sol",_=>throw new InvalidDataException("Clave no compatible.")};next.Staves.Add(new(count==1?name:name+" "+(k+1),c,program));}
- var voiceMap=new Dictionary<(int,string),int>();int measure=-1;
+ var voicesByStaff = part.Elements("measure").Elements("note")
+     .GroupBy(note => (int?)note.Element("staff") ?? 1)
+     .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.Build(
+         group.Select(note => (string?)note.Element("voice") ?? "1"), group.Key));
+ int measure=-1;
  foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
  if(el.Name=="backup"||el.Name=="forward"){decimal delta=((decimal?)el.Element("duration")??0)*64/div;cursor+=el.Name=="backup"?-delta:delta;if(cursor<0)throw new InvalidDataException("Desplazamiento inválido.");continue;}if(el.Name!="note")continue;
- int staff=((int?)el.Element("staff")??1)-1+offset;if(staff<offset||staff>=offset+count)throw new InvalidDataException("Pentagrama inválido.");string raw=(string?)el.Element("voice")??"1";if(!voiceMap.TryGetValue((staff,raw),out int voice)){voice=voiceMap.Keys.Count(v=>v.Item1==staff)+1;if(voice>4)throw new InvalidDataException("Máximo cuatro voces por pentagrama.");voiceMap[(staff,raw)]=voice;}var lane=(staff,voice);bool chord=el.Element("chord")!=null,rest=el.Element("rest")!=null;decimal length=((decimal?)el.Element("duration")??0)*64/div;
+ int staff=((int?)el.Element("staff")??1)-1+offset;if(staff<offset||staff>=offset+count)throw new InvalidDataException("Pentagrama inválido.");string raw=(string?)el.Element("voice")??"1";int voice=voicesByStaff[staff-offset+1][raw];var lane=(staff,voice);bool chord=el.Element("chord")!=null,rest=el.Element("rest")!=null;decimal length=((decimal?)el.Element("duration")??0)*64/div;
  if(length<=0||el.Element("grace")!=null)throw new InvalidDataException("Duración o nota de adorno no compatible.");
  int type=Array.IndexOf(XmlTypes,(string?)el.Element("type"));if(type<0&&rest&&length==next.Capacity)type=0;if(type<0)throw new InvalidDataException("Figura no compatible.");
  int dots=el.Elements("dot").Count(),actual=(int?)el.Element("time-modification")?.Element("actual-notes")??1,normal=(int?)el.Element("time-modification")?.Element("normal-notes")??1;
