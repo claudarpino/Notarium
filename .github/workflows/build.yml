@@ -48,8 +48,13 @@ jobs:
           if ($app.VersionInfo.FileVersion -ne '1.0.0.0') { throw 'Unexpected application version' }
           $proc = Start-Process (Resolve-Path package/Notarium.App.exe) -PassThru
           if (!$proc.WaitForInputIdle(20000)) { throw 'Editor failed to initialize' }
-          for ($i = 0; $i -lt 60 -and !$proc.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 250; $proc.Refresh() }
-          if ($proc.MainWindowTitle -ne 'Notarium 1.0.0') { throw 'Unexpected release window title' }
+          for ($i = 0; $i -lt 120; $i++) {
+            $proc.Refresh()
+            if ($proc.HasExited) { throw "Editor exited during startup: $($proc.ExitCode)" }
+            if ($proc.MainWindowTitle -eq 'Notarium 1.0.0') { break }
+            Start-Sleep -Milliseconds 250
+          }
+          if ($proc.MainWindowTitle -ne 'Notarium 1.0.0') { throw "Unexpected release window title: [$($proc.MainWindowTitle)]" }
           if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0) { throw 'Editor failed to close' }
           Compress-Archive -Path package/* -DestinationPath Notarium-1.0.0-win-x64.zip
           $digest = (Get-FileHash Notarium-1.0.0-win-x64.zip).Hash
