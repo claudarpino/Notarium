@@ -1,4 +1,8 @@
 # Notarium
+
+## Versión 1.0.0 para Windows x64
+
+[Descargar el paquete para Windows](https://github.com/claudarpino/Notarium/releases/tag/v1.0.0). Extraé el ZIP y ejecutá `Notarium.App.exe`. El instalador por usuario es opcional. Esta versión conserva el formato de las partituras anteriores e incorpora recuperación por sesión, desinstalación por manifiesto y preservación de las voces y alteraciones en MusicXML. Consultá el [informe de pruebas y limitaciones](docs/AUDITORIA-WINDOWS-2026-12-11.md).
 Editor de partituras para Windows, offline, uso personal.
 
 ## 0.9.3 — pentagramas múltiples experimentales

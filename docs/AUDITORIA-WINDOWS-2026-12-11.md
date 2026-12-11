@@ -25,6 +25,10 @@ La batería inicial devolvió **33 comprobaciones correctas** sobre la DLL de RC
 
 [Compilación original](https://github.com/claudarpino/Notarium/actions/runs/48648500323) · [Instalador y ayuda](https://github.com/claudarpino/Notarium/actions/runs/48788140498) · [Recuperación](https://github.com/claudarpino/Notarium/actions/runs/48788676158) · [Paquete corregido](https://github.com/claudarpino/Notarium/actions/runs/48789824848)
 
-## Estado de entrega
+## Verificación con los paquetes corregidos
 
-El paquete corregido de la ejecución 29 conserva el nombre de RC2. Su SHA-256 es `4eb43e866fe2046e006a2ce7147096133e04abe1de76256203ef6f8478de5ba0`. A la fecha de esta revisión queda pendiente ejecutarlo en el escritorio local. La descarga automatizada desde Chrome no dejó un segundo ZIP en Descargas. También quedan pendientes la impresión PDF paginada, la comparación en un editor externo y la escucha física. La cobertura actual justifica mantener el estado de candidata. El proyecto documenta límites de intercambio MusicXML para tablatura y percusión, reproducción de ornamentos y cambios internos de compás, clave y armadura.
+La compilación 28 pasó en Windows las 33 pruebas originales, la verificación del manifiesto y la apertura y cierre del editor. El desinstalador distribuido conservó la partitura de prueba. Se terminó por la fuerza un proceso auxiliar que tenía abierto el respaldo. Otra instancia del componente recuperó el contenido íntegro después de la terminación.
+
+El ZIP de la compilación 29 coincidió con el SHA-256 de GitHub. Sus 39 comprobaciones pasaron en la PC. Desde el editor se exportaron, importaron y guardaron dos partituras de cinco notas, para piano y orquesta. La comparación conservó pentagrama, voz 1 o 3, altura diatónica, duración, compás y programas MIDI. Se detectaron becuadros innecesarios en notas naturales. El commit `0e15704` corrige la importación de alteraciones implícitas e incorpora tres pruebas. La batería completa suma 42 comprobaciones.
+
+El diálogo de impresión se abrió en Windows. La impresión PDF de varias páginas, la escucha por parlantes y la comparación MusicXML con un editor externo siguen pendientes. El ensayo de terminación forzada ejercitó el componente de recuperación, separado del menú de restauración. Los límites funcionales incluyen intercambio MusicXML de tablatura y percusión, reproducción de ornamentos y cambios internos de compás, clave y armadura.

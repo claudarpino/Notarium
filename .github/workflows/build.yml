@@ -2,6 +2,8 @@ name: Windows build
 on: [push, workflow_dispatch]
 jobs:
   build:
+    permissions:
+      contents: read
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,5 +24,33 @@ jobs:
           ./scripts/New-PackageManifest.ps1 publish
       - uses: actions/upload-artifact@v4
         with:
-          name: Notarium-0.9.9-RC2-win-x64
+          name: Notarium-1.0.0-win-x64
           path: publish/
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Notarium 1.0.0'
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Notarium-1.0.0-win-x64
+          path: package
+      - name: Validate and publish the Windows release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $app = Get-Item package/Notarium.App.dll
+          if ($app.VersionInfo.FileVersion -ne '1.0.0.0') { throw 'Unexpected application version' }
+          $proc = Start-Process (Resolve-Path package/Notarium.App.exe) -PassThru
+          if (!$proc.WaitForInputIdle(20000)) { throw 'Editor failed to initialize' }
+          for ($i = 0; $i -lt 60 -and !$proc.MainWindowHandle; $i++) { Start-Sleep -Milliseconds 250; $proc.Refresh() }
+          if ($proc.MainWindowTitle -ne 'Notarium 1.0.0') { throw 'Unexpected release window title' }
+          if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0) { throw 'Editor failed to close' }
+          Compress-Archive -Path package/* -DestinationPath Notarium-1.0.0-win-x64.zip
+          $digest = (Get-FileHash Notarium-1.0.0-win-x64.zip).Hash
+          gh release create v1.0.0 Notarium-1.0.0-win-x64.zip --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Notarium 1.0.0 para Windows' --notes "Editor de partituras offline para Windows x64. Extraé el ZIP y abrí Notarium.App.exe. El instalador por usuario es opcional. Informe de auditoría en docs/AUDITORIA-WINDOWS-2026-12-11.md. SHA-256 del ZIP: $digest"
