@@ -64,3 +64,10 @@ ScoreEdits.Delete(deletionScore,new[]{1,99});Check(deletionScore.Notes.Count==3&
 var deletionTuplets=new Score{Notes=new(){new(4,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(5,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(6,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(7,4)}};
 Check(ScoreEdits.DeletionSet(deletionTuplets,new[]{1}).Length==3,"tuplet deletion expands group");
 Check(ScoreEdits.BarOffset(0,350,100,700,100,500)==50,"manual bar offset");Check(ScoreEdits.BarOffset(2,500,100,700,500,700)==0,"system end remains fixed");
+
+var insertedMeasureScore=new Score{Notes=new(){new(4,4,Measure:0),new(5,4,Measure:1)},BarStyles=new(){{1,"Final"}}};
+ScoreEdits.InsertMeasure(insertedMeasureScore,1);Check(MeasureLayout.Measures(insertedMeasureScore).Count==3&&MeasureLayout.Measures(insertedMeasureScore)[1].Count==0&&insertedMeasureScore.Notes[1].Measure==2&&insertedMeasureScore.BarStyles[2]=="Final","insert empty measure shifts notes and styles");
+ScoreEdits.InsertMeasure(insertedMeasureScore,3);Check(MeasureLayout.Measures(insertedMeasureScore).Count==4,"persist trailing empty measures");
+var tiedScore=new Score{Notes=new(){new(4,1,Measure:0,Tie:true),new(4,4,Measure:1),new(5,4,Measure:1)}};
+var tiedEvents=LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step});Check(tiedEvents.Count==4&&tiedEvents.Any(e=>!e.On&&e.Index==0&&e.Time==320),"tie sustains across bar without reattack");
+tiedScore.Notes[1]=tiedScore.Notes[1] with{Step=6};Check(LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step}).Count==6,"different pitches do not tie");
