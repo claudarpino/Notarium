@@ -20,7 +20,9 @@ public sealed class RecoveryStore : IDisposable
 
     public void Clear()
     {
-        if (sessionLock != null) File.Delete(SnapshotPath);
+        if (sessionLock == null) return;
+        try { File.Delete(SnapshotPath); }
+        finally { sessionLock.Dispose(); sessionLock = null; }
     }
 
     public string? ReadLatest()
@@ -48,5 +50,5 @@ public sealed class RecoveryStore : IDisposable
         new(snapshot + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
             1, FileOptions.DeleteOnClose);
 
-    public void Dispose() => sessionLock?.Dispose();
+    public void Dispose() { sessionLock?.Dispose(); sessionLock = null; }
 }
