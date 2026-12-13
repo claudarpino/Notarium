@@ -87,3 +87,11 @@ var xmlLinkMarks=MusicXmlLinks.Build(xmlLinkScore,i=>new[]{60+xmlLinkScore.Notes
 Check(xmlLinkMarks[0].TieStart&&xmlLinkMarks[1].TieStop&&xmlLinkMarks[0].SlurStart&&xmlLinkMarks[2].SlurStop&&!xmlLinkMarks[3].SlurStart,"MusicXML lane-aware link endpoints");
 var xmlLinkReader=new MusicXmlLinks.Reader();
 for(int i=0;i<xmlLinkScore.Notes.Count;i++){var element=new System.Xml.Linq.XElement("note",new System.Xml.Linq.XElement("duration",64),new System.Xml.Linq.XElement("voice",xmlLinkScore.Notes[i].Voice));MusicXmlLinks.Write(element,xmlLinkMarks[i],false);var parsed=xmlLinkReader.Read(xmlLinkScore.Notes[i] with{Tie=false,Slur=false},element);Check(parsed.Tie==xmlLinkScore.Notes[i].Tie&&parsed.Slur==xmlLinkScore.Notes[i].Slur,"MusicXML links round trip "+i);}
+
+var midiAuditScore=new Score{Notes=new(){new(4,4,Measure:0,Articulation:"Staccato"),new(4,4,Rest:true,Measure:0),new(5,4,Measure:0,Articulation:"Tenuto"),new(6,4,Measure:2)}};
+var midiAuditEvents=LegatoRules.Schedule(midiAuditScore,new[]{0,1,2},i=>new[]{60+midiAuditScore.Notes[i].Step});
+Check(midiAuditEvents.Any(e=>e.Index==0&&!e.On&&e.Time==32),"staccato MIDI gate");
+Check(midiAuditEvents.Any(e=>e.Index==2&&e.On&&e.Time==128)&&midiAuditEvents.Any(e=>e.Index==2&&!e.On&&e.Time==192),"rest and tenuto preserve timing");
+Check(midiAuditEvents.Any(e=>e.Index==3&&e.On&&e.Time==512),"empty measure preserved in MIDI timeline");
+var repeatTieAudit=new Score{Notes=new(){new(4,1,Measure:0),new(4,1,Measure:1,Tie:true)}};
+Check(LegatoRules.Schedule(repeatTieAudit,new[]{0,1,0,1},i=>new[]{64}).Count==8,"tie never joins across backward repeat jump");
