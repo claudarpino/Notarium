@@ -76,3 +76,5 @@ Check(Math.Abs(PageLayout.A4Width/96*25.4-210)<0.000001&&Math.Abs(PageLayout.A4H
 var pageSlices=PageLayout.Split(2870,280,70,1200);Check(pageSlices.Sum(v=>v.Height)==2870&&pageSlices.Zip(pageSlices.Skip(1),(a,b)=>a.Start+a.Height==b.Start).All(v=>v),"pagination covers complete score without gaps");
 Check(pageSlices.Take(pageSlices.Count-1).All(v=>v.Height%280==0),"pagination breaks on system boundaries");
 Check(PageLayout.Split(1190,280,70,1200).Count==1,"trailing space does not create blank page");
+
+foreach(int sh in new[]{140,280,560,1120}){int pp=PageLayout.SystemsPerPage(sh);double sc=PageLayout.EditorScale(sh);Check(pp>=1&&sc>0,"editor page capacity");Check(Math.Abs((PageLayout.EditorSystemY(pp,sh)-PageLayout.EditorSystemY(0,sh))*sc-PageLayout.A4Height-PageLayout.EditorGap)<0.0001,"editor page gap and system origin");Check(Math.Abs(PageLayout.EditorPageHeight(sh)*sc-PageLayout.A4Height)<0.0001,"editor retains A4 height");}
