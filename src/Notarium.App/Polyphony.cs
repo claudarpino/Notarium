@@ -7,7 +7,7 @@ using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
  int activeVoice=1;bool printingVoices;
- bool Polyphonic=>Enumerable.Range(0,score.StaffCount).Any(i=>StaffKind(i)!="Standard")||score.StaffCount>1||score.Notes.Any(n=>n.Voice!=1)||Enumerable.Range(0,4).Any(v=>VoiceProgram(v)!=score.Instrument||VoiceVolume(v)!=100);
+ bool Polyphonic=>score.MinimumMeasures>0||score.Notes.Any(n=>n.Tie)||Enumerable.Range(0,score.StaffCount).Any(i=>StaffKind(i)!="Standard")||score.StaffCount>1||score.Notes.Any(n=>n.Voice!=1)||Enumerable.Range(0,4).Any(v=>VoiceProgram(v)!=score.Instrument||VoiceVolume(v)!=100);
  void VoiceChanged(object s,SelectionChangedEventArgs e){if(VoiceSelector==null)return;activeVoice=Math.Max(1,VoiceSelector.SelectedIndex+1);if(Staff!=null&&IsLoaded){selected=-1;multi.Clear();Draw();}}
  Brush VoiceInk(Note n)=>printingVoices||!drawingPolyphonic?ScoreInk:dark?n.Voice switch{1=>Brushes.LightSkyBlue,2=>Brushes.LightCoral,3=>Brushes.LightGreen,_=>Brushes.Plum}:n.Voice switch{1=>Brushes.RoyalBlue,2=>Brushes.Firebrick,3=>Brushes.SeaGreen,_=>Brushes.DarkViolet};
  bool StemUp(Note n)=>n.StemDirection==1||n.StemDirection==0&&(n.Voice==1);
@@ -17,9 +17,7 @@ public partial class MainWindow {
  double[] VoicePositions(List<int> ids,int measure,double left,double right){if(!drawingPolyphonic)return MeasureLayout.Positions(ids.Select(i=>score.Notes[i]).ToArray(),left,right);var columns=EngravingLayout.Columns(engravingTimes.GetValueOrDefault(measure,Array.Empty<decimal>()),score.CapacityAt(measure),left,right-20);var automatic=ids.Select(i=>columns[engravingEvents[i].Start]+engravingOffsets.GetValueOrDefault(i)).ToArray();return EngravingLayout.ManualPositions(score,ids,automatic,left,right);}
  string MetadataText()=>string.Join(" · ",new[]{score.Subtitle,score.Composer}.Where(v=>!string.IsNullOrWhiteSpace(v)));
  void ApplyMetadata(object s,RoutedEventArgs e){Remember();score.Composer=ComposerBox.Text;score.Subtitle=SubtitleBox.Text;MetadataLine.Text=MetadataText();}
- List<(decimal Time,int Index,bool On)> VoiceSchedule(){var events=new List<(decimal,int,bool)>();var timeline=VoiceTimeline.Build(score);var measures=Measures();decimal cursor=0;
- foreach(var group in RepeatMeasures()){foreach(var e in timeline.Where(v=>v.Measure==group)){var n=score.Notes[e.Index];if(n.Rest)continue;decimal gate=n.Articulation=="Staccato"?e.Duration/2:e.Duration;events.Add((cursor+e.Start,e.Index,true));events.Add((cursor+e.Start+gate,e.Index,false));}cursor+=score.CapacityAt(group);}
- return events.OrderBy(v=>v.Item1).ThenBy(v=>v.Item3).ToList();}
+ List<(decimal Time,int Index,bool On)> VoiceSchedule()=>LegatoRules.Schedule(score,RepeatMeasures(),i=>Pitches(score.Notes[i]));
  IEnumerable<int> RepeatMeasures()=>RhythmRules.RepeatMeasures(score,Measures().Count);
  decimal polyResumeTime;
  async Task PlayVoices(){try{var player=Audio();var source=new CancellationTokenSource();playback=source;decimal origin=paused?polyResumeTime:0;paused=false;foreach(var lane in AudioLanes()){player.Program(lane.Program,lane.Channel);player.Volume(lane.Volume,lane.Channel);}var events=VoiceSchedule();var gate=new MidiGate();var clock=System.Diagnostics.Stopwatch.StartNew();double msPerTick=60000.0/(score.Tempo*64);var pitches=score.Notes.Select(Pitches).ToArray();
