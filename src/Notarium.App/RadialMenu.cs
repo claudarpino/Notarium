@@ -38,7 +38,7 @@ public partial class MainWindow {
  void ShowRoot(){
  if(wheel==null||!Valid())return;wheel.Children.Clear();var n=score.Notes[radialIndex];
  Bubble(125,110,88,Pastel(255,246,143),new (string,string,Action)[]{("♩","Cambiar figura",Figures),("⇄","Nota / silencio",()=>ChangeRadial(v=>v with{Rest=!v.Rest,Chord=null,Accidental=0,Tie=false,Slur=false,StemDirection=0})),("•","Puntillo",()=>ChangeRadial(v=>v with{Dotted=!v.Dotted,DoubleDotted=false})),("••","Doble puntillo",()=>ChangeRadial(v=>v with{Dotted=!v.DoubleDotted,DoubleDotted=!v.DoubleDotted}))});
- var edit=new List<(string,string,Action)>{("×","Eliminar",()=>{selected=radialIndex;CloseRadial();DeleteSelected(this,new RoutedEventArgs());}),("⧉","Copiar o pegar",ClipboardMenu),("+","Duplicar",()=>InsertRadial(Valid()?score.Notes[radialIndex]:null))};if(!n.Rest)edit.Add(("▶","Escuchar",PreviewRadial));
+ var edit=new List<(string,string,Action)>{("×","Eliminar",()=>{selected=radialIndex;multi.Clear();CloseRadial();DeleteSelected(this,new RoutedEventArgs());}),("⧉","Copiar o pegar",ClipboardMenu),("+","Duplicar",()=>InsertRadial(Valid()?score.Notes[radialIndex]:null))};if(!n.Rest)edit.Add(("▶","Escuchar",PreviewRadial));
  Bubble(124,211,88,Pastel(250,162,174),edit.ToArray());
  if(!n.Rest){
  Bubble(265,65,90,Pastel(147,195,247),new (string,string,Action)[]{("↑","Subir nota",()=>ChangeRadial(v=>v with{Step=Math.Clamp(v.Step+1,-8,16)})),("↓","Bajar nota",()=>ChangeRadial(v=>v with{Step=Math.Clamp(v.Step-1,-8,16)})),("♩↑","Plica arriba",()=>ChangeRadial(v=>v with{StemDirection=1})),("♩↓","Plica abajo",()=>ChangeRadial(v=>v with{StemDirection=-1})),("A","Plica automática",()=>ChangeRadial(v=>v with{StemDirection=0}))});
