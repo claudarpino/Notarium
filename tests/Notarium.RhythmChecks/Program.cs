@@ -71,3 +71,8 @@ ScoreEdits.InsertMeasure(insertedMeasureScore,3);Check(MeasureLayout.Measures(in
 var tiedScore=new Score{Notes=new(){new(4,1,Measure:0,Tie:true),new(4,4,Measure:1),new(5,4,Measure:1)}};
 var tiedEvents=LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step});Check(tiedEvents.Count==4&&tiedEvents.Any(e=>!e.On&&e.Index==0&&e.Time==320),"tie sustains across bar without reattack");
 tiedScore.Notes[1]=tiedScore.Notes[1] with{Step=6};Check(LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step}).Count==6,"different pitches do not tie");
+
+Check(Math.Abs(PageLayout.A4Width/96*25.4-210)<0.000001&&Math.Abs(PageLayout.A4Height/96*25.4-297)<0.000001,"A4 physical dimensions");
+var pageSlices=PageLayout.Split(2870,280,70,1200);Check(pageSlices.Sum(v=>v.Height)==2870&&pageSlices.Zip(pageSlices.Skip(1),(a,b)=>a.Start+a.Height==b.Start).All(v=>v),"pagination covers complete score without gaps");
+Check(pageSlices.Take(pageSlices.Count-1).All(v=>v.Height%280==0),"pagination breaks on system boundaries");
+Check(PageLayout.Split(1190,280,70,1200).Count==1,"trailing space does not create blank page");
