@@ -20,6 +20,7 @@ public sealed class Score {
  public decimal PickupTicks {get;set;}
  public bool AutoBeam {get;set;}=true;
  public string BeatGrouping {get;set;}="";
+ public int MinimumMeasures {get;set;}
  public int ConfirmedSystems {get;set;}=1;
  public Dictionary<int,double> BarOffsets {get;set;}=new();
  public Dictionary<int,string> BarStyles {get;set;}=new();
