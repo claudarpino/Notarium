@@ -7,8 +7,8 @@ public partial class MainWindow {
  void ImportMultiDocument(XElement root){
  var next=new Score{Title=(string?)root.Element("work")?.Element("work-title")??"Partitura importada",Subtitle=(string?)root.Element("movement-title")??"",Composer=(string?)root.Descendants("creator").FirstOrDefault()??""};
  var parts=root.Elements("part").ToArray();if(parts.Length==0)throw new InvalidDataException("No hay partes.");
- bool configured=false;decimal pickup=0;
- foreach(var part in parts){
+ bool configured=false;decimal pickup=0;var linkReader=new MusicXmlLinks.Reader();
+ foreach(var part in parts){next.MinimumMeasures=Math.Max(next.MinimumMeasures,part.Elements("measure").Count());
  var attrs=part.Descendants("attributes").ToArray();var first=attrs.FirstOrDefault()??throw new InvalidDataException("Atributos ausentes.");
  int div=(int?)first.Element("divisions")??1, num=(int?)first.Element("time")?.Element("beats")??4,den=(int?)first.Element("time")?.Element("beat-type")??4,key=(int?)first.Element("key")?.Element("fifths")??0;
  if(div<=0||num<1||num>32||!Durations.Contains(den)||Math.Abs(key)>7)throw new InvalidDataException("Configuración musical no compatible.");
@@ -38,7 +38,7 @@ public partial class MainWindow {
  var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any());
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
  if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>14||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray()};continue;}
- decimal occupied=used.GetValueOrDefault(lane);if(Math.Abs(cursor-occupied)>0.0001m)throw new InvalidDataException("Huecos internos en una voz no compatibles; agregá silencios explícitos.");lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(n);
+ decimal occupied=used.GetValueOrDefault(lane);if(Math.Abs(cursor-occupied)>0.0001m)throw new InvalidDataException("Huecos internos en una voz no compatibles; agregá silencios explícitos.");lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(linkReader.Read(n,el));
  }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
  if(next.Tempo<20||next.Tempo>400)throw new InvalidDataException("Tempo fuera de rango.");next.GrandStaff=parts.Length==1&&next.Staves.Count==2;next.Clef=next.Staves[0].Clef;next.Instrument=next.Staves[0].Program;if(pickup>0&&pickup<next.Capacity)next.PickupTicks=pickup;
