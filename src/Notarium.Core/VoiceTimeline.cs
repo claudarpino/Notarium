@@ -13,5 +13,5 @@ public static class VoiceTimeline {
  public static void Pin(Score s){foreach(var e in Build(s))s.Notes[e.Index]=s.Notes[e.Index] with{Measure=e.Measure};}
  public static bool Fits(Score s,int measure,int voice,decimal ticks,int staff=0)=>ticks>0&&Build(s).Where(e=>e.Measure==measure&&e.Voice==voice&&e.Staff==staff).Sum(e=>e.Duration)+ticks<=s.CapacityAt(measure)+MeasureLayout.Epsilon;
  public static int NextMeasure(Score s,int voice,decimal ticks,int staff=0){var a=Build(s).Where(e=>e.Voice==voice&&e.Staff==staff).ToArray();int m=a.Length==0?0:a.Max(e=>e.Measure);return Fits(s,m,voice,ticks,staff)?m:m+1;}
- public static decimal MeasureStart(Score s,int m)=>m<=0?0:s.CapacityAt(0)+(m-1)*s.Capacity;
+ public static decimal MeasureStart(Score s,int m)=>m<=0?0:s.CapacityAt(0)+(decimal)(m-1)*s.Capacity;
 }
