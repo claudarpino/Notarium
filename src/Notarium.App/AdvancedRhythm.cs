@@ -13,7 +13,7 @@ public partial class MainWindow {
  double[] xx=h.Select(v=>v.X+(up?5:-5)).ToArray();double[] outer=h.Select((v,j)=>v.Y-5*(up?Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()):Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()))).ToArray();
  double slope=Math.Clamp(outer[^1]-outer[0],-10,10)/Math.Max(1,xx[^1]-xx[0]);double y=up?outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Min()-34:outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Max()+34;
  double Y(int j,int level)=>y+slope*(xx[j]-xx[0])+(up?1:-1)*5.5*(level-1);
- for(int j=0;j<h.Length;j++){double anchor=h[j].Y-5*(up?Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()):Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()));Line(xx[j],anchor,xx[j],Y(j,1),!printingVoices&&(multi.Contains(g[j])||selected==g[j])?Brushes.DodgerBlue:ScoreInk,1.3);}
+ for(int j=0;j<h.Length;j++){double anchor=h[j].Y-5*(up?Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()):Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()));Line(xx[j],anchor,xx[j],Y(j,1),!printingVoices&&(multi.Contains(g[j])||selected==g[j])?SelectionInk:ScoreInk,1.3);}
  for(int level=1;level<=4;level++){for(int j=0;j<h.Length-1;j++)if(RhythmRules.Levels(ns[j])>=level&&RhythmRules.Levels(ns[j+1])>=level)Line(xx[j],Y(j,level),xx[j+1],Y(j+1,level),ScoreInk,3.5);
  for(int j=0;j<h.Length;j++){if(RhythmRules.Levels(ns[j])<level||(j>0&&RhythmRules.Levels(ns[j-1])>=level)||(j+1<h.Length&&RhythmRules.Levels(ns[j+1])>=level))continue;int dir=j==0?1:-1;double dx=dir*Math.Min(9,Math.Abs(xx[j]-xx[j+dir])/2);Line(xx[j],Y(j,level),xx[j]+dx,Y(j,level)+slope*dx,ScoreInk,3.5);}}
  }}
