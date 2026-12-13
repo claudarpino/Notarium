@@ -25,11 +25,11 @@ public partial class MainWindow : Window {
  // Measures are sequential; an overlong event starts the next measure and is flagged if it cannot fit.
  List<List<int>> Measures()=>MeasureLayout.Measures(score);
  void Draw(){
- Staff.Children.Clear();barVisuals.Clear();barPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;
+ Staff.Children.Clear();barVisuals.Clear();barPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  for(int staff=0;staff<score.StaffCount;staff++){
- double top=55+row*SystemHeight+staff*140,bottom=top+40;string clef=score.ClefAt(staff);
+ double top=55+SystemOrigin(row)+staff*140,bottom=top+40;string clef=score.ClefAt(staff);
  if(score.StaffCount>1){Label(score.Staves[staff].Name,22,top-39,10);if(staff==0&&score.GrandStaff&&score.StaffCount==2){Line(17,top,17,top+180,null,2);Label("⎧",1,top+3,34);Label("⎩",1,top+140,34);}}
  string kind=StaffKind(staff);int lineCount=InstrumentRules.IsTab(kind)?InstrumentRules.Tuning(kind).Length:5;for(int k=0;k<lineCount;k++)Line(22,top+k*10,778,top+k*10);
  if(InstrumentRules.IsTab(kind))Label("TAB",25,top+5,16);else if(kind=="Drums")Label("Ⅱ",25,top+5,25);else Label(clef=="Fa"?"𝄢":clef=="Do"?"𝄡":"𝄞",23,top-18,51,null,"Segoe UI Symbol");
