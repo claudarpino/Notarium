@@ -81,3 +81,9 @@ foreach(int sh in new[]{140,280,560,1120}){int pp=PageLayout.SystemsPerPage(sh);
 
 foreach(int sh in new[]{140,280,420,560,1120}){int per=PageLayout.SystemsPerPage(sh);double scale=PageLayout.EditorScale(sh),pitch=(PageLayout.A4Height+PageLayout.EditorGap)/scale;
 for(int row=0;row<per*3;row++){double local=PageLayout.EditorSystemY(row,sh)-(row/per)*pitch;Check(local>=PageLayout.Margin/scale&& (local+sh+35)*scale<=PageLayout.A4Height-PageLayout.Margin-PageLayout.Footer+0.001,"whole system fits inside A4 page");}}
+
+var xmlLinkScore=new Score{Notes=new(){new(4,1,Measure:0,Tie:true,Slur:true),new(4,4,Measure:1,Slur:true),new(6,4,Measure:1),new(7,4,Measure:1,Voice:2)}};
+var xmlLinkMarks=MusicXmlLinks.Build(xmlLinkScore,i=>new[]{60+xmlLinkScore.Notes[i].Step});
+Check(xmlLinkMarks[0].TieStart&&xmlLinkMarks[1].TieStop&&xmlLinkMarks[0].SlurStart&&xmlLinkMarks[2].SlurStop&&!xmlLinkMarks[3].SlurStart,"MusicXML lane-aware link endpoints");
+var xmlLinkReader=new MusicXmlLinks.Reader();
+for(int i=0;i<xmlLinkScore.Notes.Count;i++){var element=new System.Xml.Linq.XElement("note",new System.Xml.Linq.XElement("duration",64),new System.Xml.Linq.XElement("voice",xmlLinkScore.Notes[i].Voice));MusicXmlLinks.Write(element,xmlLinkMarks[i],false);var parsed=xmlLinkReader.Read(xmlLinkScore.Notes[i] with{Tie=false,Slur=false},element);Check(parsed.Tie==xmlLinkScore.Notes[i].Tie&&parsed.Slur==xmlLinkScore.Notes[i].Slur,"MusicXML links round trip "+i);}
