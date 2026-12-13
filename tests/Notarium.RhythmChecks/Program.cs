@@ -78,3 +78,6 @@ Check(pageSlices.Take(pageSlices.Count-1).All(v=>v.Height%280==0),"pagination br
 Check(PageLayout.Split(1190,280,70,1200).Count==1,"trailing space does not create blank page");
 
 foreach(int sh in new[]{140,280,560,1120}){int pp=PageLayout.SystemsPerPage(sh);double sc=PageLayout.EditorScale(sh);Check(pp>=1&&sc>0,"editor page capacity");Check(Math.Abs((PageLayout.EditorSystemY(pp,sh)-PageLayout.EditorSystemY(0,sh))*sc-PageLayout.A4Height-PageLayout.EditorGap)<0.0001,"editor page gap and system origin");Check(Math.Abs(PageLayout.EditorPageHeight(sh)*sc-PageLayout.A4Height)<0.0001,"editor retains A4 height");}
+
+foreach(int sh in new[]{140,280,420,560,1120}){int per=PageLayout.SystemsPerPage(sh);double scale=PageLayout.EditorScale(sh),pitch=(PageLayout.A4Height+PageLayout.EditorGap)/scale;
+for(int row=0;row<per*3;row++){double local=PageLayout.EditorSystemY(row,sh)-(row/per)*pitch;Check(local>=PageLayout.Margin/scale&& (local+sh+35)*scale<=PageLayout.A4Height-PageLayout.Margin-PageLayout.Footer+0.001,"whole system fits inside A4 page");}}
