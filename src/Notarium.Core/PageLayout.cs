@@ -5,7 +5,7 @@ public static class PageLayout {
  public const double EditorGap=24;
  public const double Header=85;
  public const double Footer=16;
- public static int SystemsPerPage(int systemHeight,double sourceWidth=800)=>Math.Max(1,(int)Math.Floor(((A4Height-2*Margin-Footer)/FitWidth(sourceWidth)-Header)/systemHeight));
+ public static int SystemsPerPage(int systemHeight,double sourceWidth=800)=>Math.Max(1,(int)Math.Floor(((A4Height-2*Margin-Footer)/FitWidth(sourceWidth)-Header-35)/systemHeight));
  public static double EditorScale(int systemHeight,double sourceWidth=800)=>Math.Min(FitWidth(sourceWidth),(A4Height-2*Margin-Footer)/(Header+systemHeight+35));
  public static double EditorPageHeight(int systemHeight)=>A4Height/EditorScale(systemHeight);
  public static double EditorSystemY(int row,int systemHeight){int per=SystemsPerPage(systemHeight);double scale=EditorScale(systemHeight);return (row/per)*(A4Height+EditorGap)/scale+Margin/scale+Header+(row%per)*systemHeight;}
