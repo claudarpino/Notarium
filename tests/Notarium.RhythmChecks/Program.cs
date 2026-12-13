@@ -58,3 +58,9 @@ Check(PitchRules.ImportedAccidental(2,0,false)==3 && PitchRules.ImportedAccident
 
 var melodyScore=new Score{Notes=new(){new(5,4,Measure:0),new(6,4,Measure:0),new(7,4,Measure:0),new(8,4,Measure:0),new(5,4,Measure:1),new(6,4,Rest:true,Measure:1)}};
 var melodyBefore=VoiceTimeline.Build(melodyScore);var proposals=ChordMelody.Suggest(melodyScore,0,1,3,2,false,true);Check(proposals.Count==3&&proposals.All(c=>c.Offsets.Length==2&&c.Offsets.All(o=>o<0)&&c.Midi.Length==3),"chord melody two slots and lower triads");Check(melodyScore.Notes.All(n=>n.Chord==null),"harmony preview does not modify score");ChordMelody.Apply(melodyScore,proposals,true);Check(VoiceTimeline.Build(melodyScore).SequenceEqual(melodyBefore)&&melodyScore.Notes[0].Step==5&&melodyScore.Notes[5].Rest,"harmony preserves melody rhythm and rests");Check(ChordMelody.Suggest(melodyScore,0,1,2,1,false,true,new[]{0}).Count==0,"preserve existing chords");
+
+var deletionScore=new Score{Notes=new(){new(4,4,Measure:0,Tie:true),new(4,4,Measure:0),new(6,4,Voice:2,Measure:0),new(7,4,Measure:1)}};
+ScoreEdits.Delete(deletionScore,new[]{1,99});Check(deletionScore.Notes.Count==3&&!deletionScore.Notes[0].Tie&&deletionScore.Notes[2].Measure==1,"deletion preserves other lanes and clears orphan tie");
+var deletionTuplets=new Score{Notes=new(){new(4,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(5,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(6,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(7,4)}};
+Check(ScoreEdits.DeletionSet(deletionTuplets,new[]{1}).Length==3,"tuplet deletion expands group");
+Check(ScoreEdits.BarOffset(0,350,100,700,100,500)==50,"manual bar offset");Check(ScoreEdits.BarOffset(2,500,100,700,500,700)==0,"system end remains fixed");
