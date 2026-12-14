@@ -7,13 +7,13 @@ public partial class MainWindow {
  void ImportMultiDocument(XElement root){
  var next=new Score{Title=(string?)root.Element("work")?.Element("work-title")??"Partitura importada",Subtitle=(string?)root.Element("movement-title")??"",Composer=(string?)root.Descendants("creator").FirstOrDefault()??""};
  var parts=root.Elements("part").ToArray();if(parts.Length==0)throw new InvalidDataException("No hay partes.");
- bool configured=false;decimal pickup=0;var linkReader=new MusicXmlLinks.Reader();
- foreach(var part in parts){next.MinimumMeasures=Math.Max(next.MinimumMeasures,part.Elements("measure").Count());
+ bool configured=false;decimal pickup=0;var metersByMeasure=new Dictionary<int,MeterChange>();var linkReader=new MusicXmlLinks.Reader();
+ foreach(var part in parts){bool firstPart=!configured;next.MinimumMeasures=Math.Max(next.MinimumMeasures,part.Elements("measure").Count());
  var attrs=part.Descendants("attributes").ToArray();var first=attrs.FirstOrDefault()??throw new InvalidDataException("Atributos ausentes.");
  int div=(int?)first.Element("divisions")??1, num=(int?)first.Element("time")?.Element("beats")??4,den=(int?)first.Element("time")?.Element("beat-type")??4,key=(int?)first.Element("key")?.Element("fifths")??0;
  if(div<=0||num<1||num>32||!Durations.Contains(den)||Math.Abs(key)>7)throw new InvalidDataException("Configuración musical no compatible.");
  if(!configured){next.Numerator=num;next.Denominator=den;next.Key=key;next.Tempo=(int)Math.Round((double?)part.Descendants("sound").FirstOrDefault()?.Attribute("tempo")??120);configured=true;}else if(num!=next.Numerator||den!=next.Denominator||key!=next.Key)throw new InvalidDataException("Las partes deben compartir compás y armadura.");
- if(attrs.Skip(1).Any(v=>v.Elements().Any(e=>e.Name.LocalName is "key" or "time" or "divisions" or "staves")))throw new InvalidDataException("Cambios internos no compatibles.");
+ if(attrs.Skip(1).Any(v=>v.Elements().Any(e=>e.Name.LocalName is "key" or "divisions" or "staves")))throw new InvalidDataException("Cambios internos no compatibles.");
  int count=(int?)first.Element("staves")??1,offset=next.Staves.Count;if(count<1||offset+count>15)throw new InvalidDataException("Máximo 15 pentagramas.");
  var meta=root.Element("part-list")?.Elements("score-part").FirstOrDefault(e=>(string?)e.Attribute("id")== (string?)part.Attribute("id"));string name=(string?)meta?.Element("part-name")??"Instrumento";int program=((int?)meta?.Descendants("midi-program").FirstOrDefault()??1)-1;if(program<0||program>127)throw new InvalidDataException("Programa MIDI inválido.");
  for(int k=0;k<count;k++){var clef=first.Elements("clef").FirstOrDefault(e=>((int?)e.Attribute("number")??1)==k+1);string c=(string?)clef?.Element("sign") switch{"F"=>"Fa","C"=>"Do","G" or null=>"Sol",_=>throw new InvalidDataException("Clave no compatible.")};next.Staves.Add(new(count==1?name:name+" "+(k+1),c,program));}
@@ -22,10 +22,10 @@ public partial class MainWindow {
      .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.BuildByMeasure(
          group.GroupBy(note=>note.Parent).Select(measure=>measure.Select(note => (string?)note.Element("voice") ?? "1")), group.Key));
  var localClefs=Enumerable.Range(offset,count).ToDictionary(i=>i,i=>next.ClefAt(i));
- int measure=-1;
+ int measure=-1;var currentMeter=new MeterChange(num,den);
  foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var accidentals = new Dictionary<(int Staff, int Step), int>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
- if(el.Name=="attributes"){foreach(var c in el.Elements("clef")){int cs=offset+((int?)c.Attribute("number")??1)-1;if(!localClefs.ContainsKey(cs))throw new InvalidDataException("Clave en pentagrama inválido.");localClefs[cs]=(string?)c.Element("sign") switch{"F"=>"Fa","C"=>"Do",_=>"Sol"};}continue;}
- if(el.Name=="backup"||el.Name=="forward"){decimal delta=((decimal?)el.Element("duration")??0)*64/div;cursor=MusicXmlCursor.Move(cursor,delta,el.Name=="backup",next.Capacity,(string?)m.Attribute("number")??(measure+1).ToString());continue;}if(el.Name!="note")continue;
+ if(el.Name=="attributes"){if(el.Element("time") is XElement time){if(cursor!=0)throw new InvalidDataException($"Cambio de compás dentro del compás {measure+1} no compatible.");currentMeter=new MeterChange((int?)time.Element("beats")??num,(int?)time.Element("beat-type")??den,(string?)time.Attribute("print-object")=="no");if(firstPart)next.MeterChanges[measure]=currentMeter;else if(next.MeterAt(measure)!=currentMeter)throw new InvalidDataException($"Compases diferentes entre partes en {measure+1}.");}foreach(var c in el.Elements("clef")){int cs=offset+((int?)c.Attribute("number")??1)-1;if(!localClefs.ContainsKey(cs))throw new InvalidDataException("Clave en pentagrama inválido.");localClefs[cs]=(string?)c.Element("sign") switch{"F"=>"Fa","C"=>"Do",_=>"Sol"};}continue;}
+ if(el.Name=="backup"||el.Name=="forward"){decimal delta=((decimal?)el.Element("duration")??0)*64/div;cursor=MusicXmlCursor.Move(cursor,delta,el.Name=="backup",next.NominalCapacityAt(measure),(string?)m.Attribute("number")??(measure+1).ToString());continue;}if(el.Name!="note")continue;
  int staff=((int?)el.Element("staff")??1)-1+offset;if(staff<offset||staff>=offset+count)throw new InvalidDataException("Pentagrama inválido.");string raw=(string?)el.Element("voice")??"1";int voice=voicesByStaff[staff-offset+1][raw];var lane=(staff,voice);bool chord=el.Element("chord")!=null,rest=el.Element("rest")!=null;decimal length=((decimal?)el.Element("duration")??0)*64/div;
  bool grace=el.Element("grace")!=null;if(length<=0&&!grace)throw new InvalidDataException("Duración inválida.");
  int type=Array.IndexOf(XmlTypes,(string?)el.Element("type"));if(type<0&&rest)type=0;if(type<0&&grace)type=3;if(type<0)throw new InvalidDataException("Figura no compatible.");
@@ -41,7 +41,7 @@ public partial class MainWindow {
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
  if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>42||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");var alterations=new Dictionary<int,int>(prior.ChordAccidentals??new());alterations[interval]=(int?)el.Element("pitch")?.Element("alter")??0;next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray(),ChordAccidentals=alterations};continue;}
  decimal occupied=used.GetValueOrDefault(lane);cursor=MusicXmlCursor.AlignLane(cursor,occupied,measure+1,staff+1,raw);lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(linkReader.Read(n with{ImportedStart=lastStart},el));
- }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
+ }if(firstPart)metersByMeasure[measure]=currentMeter;else if(metersByMeasure.TryGetValue(measure,out var expectedMeter)&&(expectedMeter.Numerator!=currentMeter.Numerator||expectedMeter.Denominator!=currentMeter.Denominator))throw new InvalidDataException($"Compases diferentes entre partes en {measure+1}.");if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
  if(next.Tempo<20||next.Tempo>400)throw new InvalidDataException("Tempo fuera de rango.");next.GrandStaff=parts.Length==1&&next.Staves.Count==2;next.Clef=next.Staves[0].Clef;next.Instrument=next.Staves[0].Program;if(pickup>0&&pickup<next.Capacity)next.PickupTicks=pickup;
  foreach(var group in VoiceTimeline.Build(next).GroupBy(v=>v.Measure)){
