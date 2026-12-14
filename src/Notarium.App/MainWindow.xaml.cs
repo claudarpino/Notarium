@@ -49,7 +49,7 @@ public partial class MainWindow : Window {
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  for(int staff=0;staff<score.StaffCount;staff++){
- double top=StaffTop(row)+SystemOrigin(row)+StaffOffset(row,staff),bottom=top+40;string clef=score.ClefAt(staff);
+ double top=StaffTop(row)+SystemOrigin(row)+StaffOffset(row,staff),bottom=top+40;string clef=score.ClefAt(staff,systems[row][0]);
  if(score.StaffCount>1){Label(score.Staves[staff].Name,22,top-39,10);if(staff==0&&score.GrandStaff&&score.StaffCount==2){Line(17,top,17,top+StaffOffset(row,1)+40,null,2);Label("⎧",1,top+3,34);Label("⎩",1,top+StaffOffset(row,1),34);}}
  string kind=StaffKind(staff);int lineCount=InstrumentRules.IsTab(kind)?InstrumentRules.Tuning(kind).Length:5;for(int k=0;k<lineCount;k++)Line(22,top+k*10,778,top+k*10);
  if(InstrumentRules.IsTab(kind))Label("TAB",25,top+5,16);else if(kind=="Drums")Label("Ⅱ",25,top+5,25);else DrawClef(clef,23,top,51);
@@ -62,6 +62,7 @@ public partial class MainWindow : Window {
  for(int col=0;col<rowMeasures.Length;col++){
  int mi=rowMeasures[col];double left=adaptive?boundaries[col]:col==0?start:BarX(mi-1,start,w,col-1,rowMeasures.Length);double right=adaptive?boundaries[col+1]:BarX(mi,start,w,col,rowMeasures.Length);double width=right-left;DrawTrackedBar(mi,right,top,bottom);DrawEnding(mi,left,right,top);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top,staff));
  if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,ScoreMuted);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,ScoreMuted);
+ if(col>0&&kind=="Standard"&&score.ClefAt(staff,mi)!=score.ClefAt(staff,mi-1)){DrawClef(score.ClefAt(staff,mi),left+2,top,34);left+=25;}
  if(mi>=measures.Count)continue;
  if(col>0&&score.MeterChanges.TryGetValue(mi,out var change)&&!change.Hidden){Label(change.Numerator.ToString(),left+2,top-3,16);Label(change.Denominator.ToString(),left+2,top+17,16);left+=24;}
  var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Max(i=>engravingEvents[i].Start+engravingEvents[i].Duration)).DefaultIfEmpty(0).Max();
