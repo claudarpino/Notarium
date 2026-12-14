@@ -239,3 +239,24 @@ Check(lineClefAudit.ClefAt(0,0)=="Sol"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineCle
 Check(lineClefAudit.Notes.Select(n=>PitchRules.Midi(lineClefAudit.ClefOf(n),n.Step,0)).SequenceEqual(beforeLineClef),"bounded clef change preserves sounding pitch");
 ScoreEdits.ChangeClef(lineClefAudit,0,0,"Do",4);
 Check(lineClefAudit.ClefAt(0,0)=="Do"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineClefAudit.ClefAt(0,8)=="Sol","first system clef change preserves later systems");
+
+var dynamicAudit=new Score{MinimumMeasures=3,KeyChanges=new(){{1,1},{2,-1}},TempoChanges=new(){{1,60},{2,180}},Notes=new(){new Note(1,Measure:0),new Note(1,Measure:1),new Note(1,Measure:2)}};
+ScoreValidation.Validate(dynamicAudit);
+var dynamicResolved=PitchRules.Resolve(dynamicAudit,MeasureLayout.Measures(dynamicAudit));
+Check(dynamicResolved[0][1]==0&&dynamicResolved[1][1]==1&&dynamicResolved[2][1]==0,"dynamic key alters pitch only in relevant measures");
+var tempoAudit=new PlaybackTempo(dynamicAudit,new[]{0,1,2,0});
+Check(Math.Abs(tempoAudit.MillisecondsAt(256)-2000)<0.001&&Math.Abs(tempoAudit.MillisecondsAt(512)-6000)<0.001,"dynamic tempo elapsed time");
+Check(Math.Abs(tempoAudit.TickAt(4000)-384)<0.001m,"pause resume inverse timing");
+Check(tempoAudit.Segments.Select(s=>s.Bpm).SequenceEqual(new[]{120,60,180,120}),"tempo changes follow playback repeats");
+Check(PlaybackTempo.Clicks(dynamicAudit,new[]{0,1}).Count()==8,"metronome four quarter beats per measure");
+var compoundClickAudit=new Score{Numerator=6,Denominator=8};
+Check(PlaybackTempo.Clicks(compoundClickAudit,new[]{0}).Select(v=>v.Tick).SequenceEqual(new[]{0m,96m}),"compound meter dotted quarter metronome");
+var savedDynamic=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(dynamicAudit))!;
+Check(savedDynamic.KeyAt(1)==1&&savedDynamic.TempoAt(2)==180,"dynamic attributes persist");
+ScoreEdits.InsertMeasure(dynamicAudit,1);
+Check(dynamicAudit.KeyAt(2)==1&&dynamicAudit.TempoAt(2)==60,"dynamic maps shift on insertion");
+ScoreEdits.DeleteMeasure(dynamicAudit,1);
+Check(dynamicAudit.KeyAt(1)==1&&dynamicAudit.TempoAt(1)==60,"dynamic maps shift on deletion");
+var dynamicKeyXml=System.Xml.Linq.XElement.Parse("<part><measure><attributes><divisions>4</divisions><key><fifths>0</fifths></key></attributes></measure><measure><attributes><key><fifths>2</fifths></key></attributes></measure></part>");
+MusicXmlAttributes.Normalize(dynamicKeyXml);
+Check(dynamicKeyXml.Descendants("fifths").Select(v=>(int)v).SequenceEqual(new[]{0,2}),"MusicXML normalization retains key changes");
