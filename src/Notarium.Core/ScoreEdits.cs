@@ -7,11 +7,28 @@ public static class ScoreEdits {
  if(staff==0)score.Instrument=program;
  }
 
+ public static bool CanChangeClef(Score score,int staff,int from,string clef){
+ if(staff<0||staff>=score.StaffCount||from<0||!ClefRules.IsValid(clef))return false;
+ return VoiceTimeline.Build(score).Where(e=>e.Staff==staff&&e.Measure>=from).All(e=>{var n=score.Notes[e.Index];int step=n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef);return n.Rest||step>=-42&&step<=42;});
+ }
+ public static void ChangeClef(Score score,int staff,int from,string clef){
+ if(!CanChangeClef(score,staff,from,clef))throw new ArgumentException("Cambio de clave fuera de rango.");
+ VoiceTimeline.Pin(score);
+ for(int i=0;i<score.Notes.Count;i++){
+ var n=score.Notes[i];if(n.StaffIndex!=staff||n.Measure<from)continue;
+ score.Notes[i]=n with{Step=n.Rest?n.Step:n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef),LocalClef=null};
+ }
+ if(!score.ClefChanges.TryGetValue(staff,out var changes))score.ClefChanges[staff]=changes=new();
+ foreach(int key in changes.Keys.Where(k=>k>=from).ToArray())changes.Remove(key);
+ if(from==0){if(score.Staves.Count>0)score.Staves[staff]=score.Staves[staff] with{Clef=clef};if(staff==0)score.Clef=clef;}
+ else changes[from]=clef;
+ }
  public static void InsertMeasure(Score score,int at){
  int count=MeasureLayout.Measures(score).Count;if(at<0||at>count||count>=10001||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
  VoiceTimeline.Pin(score);for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>=at)score.Notes[i]=n with{Measure=n.Measure+1};}
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.ToDictionary(v=>v.Key>=at?v.Key+1:v.Key,v=>v.Value);
  score.SystemBreaks=score.SystemBreaks.Select(v=>v>=at?v+1:v).ToHashSet();score.PageBreaks=score.PageBreaks.Select(v=>v>=at?v+1:v).ToHashSet();
+ foreach(int staff in score.ClefChanges.Keys.ToArray())score.ClefChanges[staff]=Shift(score.ClefChanges[staff]);
  score.MeterChanges=Shift(score.MeterChanges);score.ImportedMeasureCapacities=Shift(score.ImportedMeasureCapacities);score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
  // Offsets are system-relative; recalculate layout after measure insertion.
  score.BarOffsets.Clear();score.MinimumMeasures=count+1;
@@ -27,6 +44,7 @@ public static class ScoreEdits {
  foreach(int i in ids.OrderByDescending(i=>i))score.Notes.RemoveAt(i);
  for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>at)score.Notes[i]=n with{Measure=n.Measure-1};}
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.Where(v=>v.Key!=at).ToDictionary(v=>v.Key>at?v.Key-1:v.Key,v=>v.Value);
+ foreach(int staff in score.ClefChanges.Keys.ToArray()){string followingClef=score.ClefAt(staff,at+1);score.ClefChanges[staff]=Shift(score.ClefChanges[staff]);if(at<count-1&&score.ClefAt(staff,at)!=followingClef)score.ClefChanges[staff][at]=followingClef;}
  var following=score.MeterAt(at+1);
  score.MeterChanges=Shift(score.MeterChanges);
  if(at<count-1&&score.MeterAt(at)!=following)score.MeterChanges[at]=following;
