@@ -5,6 +5,7 @@ public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted
  public decimal Ticks => Grace?0:ImportedTicks??(decimal)BaseTicks*TupletNormal/Math.Max(1,TupletActual);
 }
 public sealed record StaffPart(string Name="Piano",string Clef="Sol",int Program=0,string Kind="Standard");
+public sealed record MeterChange(int Numerator,int Denominator,bool Hidden=false);
 public sealed class Score {
  public List<StaffPart> Staves {get;set;}=new();
  public bool GrandStaff {get;set;}
@@ -33,6 +34,9 @@ public sealed class Score {
  public int Key {get;set;}=0;
  public List<Note> Notes {get;set;}=new();
  public Dictionary<int,decimal> ImportedMeasureCapacities {get;set;}=new();
- public decimal CapacityAt(int measure)=>ImportedMeasureCapacities.TryGetValue(measure,out decimal imported)?imported:measure==0&&PickupTicks>0&&PickupTicks<Capacity?PickupTicks:Capacity;
+ public Dictionary<int,MeterChange> MeterChanges {get;set;}=new();
+ public MeterChange MeterAt(int measure)=>MeterChanges.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>v.Value).FirstOrDefault()??new(Numerator,Denominator);
+ public decimal NominalCapacityAt(int measure){var meter=MeterAt(measure);return meter.Numerator*256m/meter.Denominator;}
+ public decimal CapacityAt(int measure)=>ImportedMeasureCapacities.TryGetValue(measure,out decimal imported)?imported:measure==0&&PickupTicks>0&&PickupTicks<NominalCapacityAt(0)?PickupTicks:NominalCapacityAt(measure);
  public int Capacity => Numerator*256/Denominator;
 }
