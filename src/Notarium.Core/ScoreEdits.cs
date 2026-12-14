@@ -1,5 +1,12 @@
 namespace Notarium.Core;
 public static class ScoreEdits {
+ public static int InstrumentAt(Score score,int staff)=>score.Staves.Count>0?score.Staves[staff].Program:score.Instrument;
+ public static void SetInstrument(Score score,int staff,int program){
+ if(staff<0||staff>=score.StaffCount||program<0||program>127)throw new ArgumentOutOfRangeException();
+ if(score.Staves.Count>0)score.Staves[staff]=score.Staves[staff] with{Program=program};
+ if(staff==0)score.Instrument=program;
+ }
+
  public static void InsertMeasure(Score score,int at){
  int count=MeasureLayout.Measures(score).Count;if(at<0||at>count||count>=10001||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
  VoiceTimeline.Pin(score);for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>=at)score.Notes[i]=n with{Measure=n.Measure+1};}
