@@ -41,6 +41,23 @@ public static class EngravingLayout {
  }return xs;
  }
 
+ public static Dictionary<decimal,double> AdaptiveColumns(Score score,IEnumerable<VoiceEvent> events,double left,double right){
+ var groups=events.GroupBy(e=>e.Start).OrderBy(g=>g.Key).ToArray();
+ var result=new Dictionary<decimal,double>();if(groups.Length==0)return result;
+ var before=groups.Select(g=>g.Max(e=>{
+ var n=score.Notes[e.Index];
+ var steps=(n.ChordAccidentals?.Keys??Enumerable.Empty<int>()).Select(o=>n.Step+o).Concat(n.Accidental!=0?new[]{n.Step}:Array.Empty<int>());
+ var columns=AccidentalColumns(steps);
+ return Math.Max(8,columns.Count==0?8:23+11*columns.Values.Max())+(n.Grace?8:0);
+ })).ToArray();
+ double available=Math.Max(1,right-left-12);
+ double required=before.Sum()+groups.Length*10;
+ double scale=Math.Min(1,available/Math.Max(1,required));
+ double extra=Math.Max(0,available-required)/(groups.Length+1);
+ double x=left+6+extra;
+ for(int i=0;i<groups.Length;i++){x+=before[i]*scale;result[groups[i].Key]=x;x+=10*scale+extra;}
+ return result;
+ }
  public static Dictionary<decimal,double> Columns(IEnumerable<decimal> starts,decimal capacity,double left,double right){
  var times=starts.Distinct().OrderBy(t=>t).ToArray();var result=new Dictionary<decimal,double>();if(times.Length==0)return result;
  double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;
