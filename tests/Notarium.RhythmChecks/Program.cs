@@ -174,3 +174,13 @@ Check(VoiceTimeline.MeasureStart(exceptionalMeasureAudit,1)==264m&&VoiceTimeline
 var exceptionalMeasureRoundtrip=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(exceptionalMeasureAudit))!;
 ScoreValidation.Validate(exceptionalMeasureRoundtrip);
 Check(exceptionalMeasureRoundtrip.CapacityAt(0)==264m&&exceptionalMeasureRoundtrip.CapacityAt(28)==256.4m,"exceptional measure capacities survive native save");
+
+var spacingPlain=EngravingLayout.StaffExtents(new[]{new Note(4)});
+var spacingTall=EngravingLayout.StaffExtents(new[]{new Note(20,16,TupletActual:6,TupletNormal:4)});
+var spacingLow=EngravingLayout.StaffExtents(new[]{new Note(-12,4,Chord:new[]{-4,2})});
+Check(EngravingLayout.StaffGap(spacingPlain,spacingPlain)==140,"minimum staff separation preserved");
+Check(EngravingLayout.StaffGap(spacingLow,spacingTall)>140,"expanded vertical clearance for extreme chords and tuplets");
+var adaptiveAuditRows=EngravingLayout.Systems(new[]{100d,200d,500d,100d},600);
+Check(adaptiveAuditRows.SelectMany(a=>a).SequenceEqual(Enumerable.Range(0,4)),"adaptive systems preserve measure sequence");
+var adaptiveAuditBounds=EngravingLayout.Boundaries(new[]{100d,300d},100,700);
+Check(adaptiveAuditBounds.SequenceEqual(new[]{100d,250d,700d}),"weighted measure widths");
