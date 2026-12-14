@@ -146,3 +146,9 @@ var graceAuditScore=new Score{Notes=new(){new(3,8,Measure:0,ImportedStart:0,Grac
 var graceAuditEvents=LegatoRules.Schedule(graceAuditScore,new[]{0},i=>new[]{60+graceAuditScore.Notes[i].Step});
 Check(graceAuditEvents.Count==8&&graceAuditEvents.Any(e=>e.Index==2&&e.On&&e.Time==16)&&graceAuditEvents.Any(e=>e.Index==3&&e.On&&e.Time==64),"grace playback preserves following note timing");
 Check(VoiceTimeline.Build(graceAuditScore).Where(e=>graceAuditScore.Notes[e.Index].Grace).All(e=>e.Duration==0),"grace notes consume no written duration");
+
+var voiceReuseAuditGroups=new[]{new[]{"5","6","7","9"},new[]{"5","6","10","9"},new[]{"5","6","11"}};
+var voiceReuseAuditMap=MusicXmlVoiceMap.BuildByMeasure(voiceReuseAuditGroups,2);
+Check(voiceReuseAuditMap.Count==6&&voiceReuseAuditGroups.All(g=>g.Select(n=>voiceReuseAuditMap[n]).Distinct().Count()==g.Length),"six source labels map to four nonconflicting lanes");
+bool voiceReuseAuditRejected=false;try{MusicXmlVoiceMap.BuildByMeasure(new[]{new[]{"1","2","3","4","5"}},1);}catch(InvalidDataException){voiceReuseAuditRejected=true;}
+Check(voiceReuseAuditRejected,"reject five conflicting voices");
