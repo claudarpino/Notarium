@@ -32,6 +32,7 @@ public sealed class Score {
  public int Denominator {get;set;}=4;
  public int Key {get;set;}=0;
  public List<Note> Notes {get;set;}=new();
- public decimal CapacityAt(int measure)=>measure==0&&PickupTicks>0&&PickupTicks<Capacity?PickupTicks:Capacity;
+ public Dictionary<int,decimal> ImportedMeasureCapacities {get;set;}=new();
+ public decimal CapacityAt(int measure)=>ImportedMeasureCapacities.TryGetValue(measure,out decimal imported)?imported:measure==0&&PickupTicks>0&&PickupTicks<Capacity?PickupTicks:Capacity;
  public int Capacity => Numerator*256/Denominator;
 }
