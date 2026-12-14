@@ -1,5 +1,11 @@
 namespace Notarium.Core;
 public static class MusicXmlCursor {
+ public static decimal AlignLane(decimal cursor,decimal occupied,int measure,int staff,string voice){
+ if(cursor>=occupied)return cursor;
+ // Permit at most one 480-PPQ source tick (64 internal units per quarter).
+ if(occupied-cursor<=64m/480+0.0001m)return occupied;
+ throw new InvalidDataException($"Solapamiento en compás {measure}, pentagrama {staff}, voz {voice}: {occupied-cursor:F4} unidades.");
+ }
  public static decimal Move(decimal cursor,decimal duration,bool backup,decimal capacity,string measure){
  if(duration<0)throw new InvalidDataException($"Desplazamiento negativo en compás {measure}.");
  decimal next=cursor+(backup?-duration:duration);
