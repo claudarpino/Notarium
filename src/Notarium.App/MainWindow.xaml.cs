@@ -61,11 +61,11 @@ public partial class MainWindow : Window {
  var rowMeasures=systems[row];var boundaries=adaptive?EngravingLayout.Boundaries(rowMeasures.Select(m=>demands[m]).ToArray(),start,778):Array.Empty<double>();
  for(int col=0;col<rowMeasures.Length;col++){
  int mi=rowMeasures[col];double left=adaptive?boundaries[col]:col==0?start:BarX(mi-1,start,w,col-1,rowMeasures.Length);double right=adaptive?boundaries[col+1]:BarX(mi,start,w,col,rowMeasures.Length);double width=right-left;DrawTrackedBar(mi,right,top,bottom);DrawEnding(mi,left,right,top);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top,staff));
+ if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,ScoreMuted);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,ScoreMuted);
  if(mi>=measures.Count)continue;
  if(col>0&&score.MeterChanges.TryGetValue(mi,out var change)&&!change.Hidden){Label(change.Numerator.ToString(),left+2,top-3,16);Label(change.Denominator.ToString(),left+2,top+17,16);left+=24;}
  var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Max(i=>engravingEvents[i].Start+engravingEvents[i].Duration)).DefaultIfEmpty(0).Max();
  if(sum<score.CapacityAt(mi)-0.00000001m && ids.Count>0)incomplete++;if(sum>score.CapacityAt(mi)+0.00000001m)overflow++;
- if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,ScoreMuted);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,ScoreMuted);
  if(!printingVoices&&sum>score.CapacityAt(mi)+MeasureLayout.Epsilon)Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
  else if(!printingVoices&&!adaptive&&sum<score.CapacityAt(mi)-MeasureLayout.Epsilon && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
  var positions=VoicePositions(ids,mi,left,right);
