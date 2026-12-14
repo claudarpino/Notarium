@@ -23,7 +23,7 @@ public partial class MainWindow {
  void UpdateBarPreview(Point p){
  if(dragBar<0)return;
  foreach(var v in previewBarElements)Staff.Children.Remove(v);previewBarElements.Clear();
- var row=displayedSystems.First(a=>a.Contains(dragBar));int col=Array.IndexOf(row,dragBar);double start=99+Math.Abs(score.Key)*11,w=(778-start)/row.Length;
+ var row=displayedSystems.First(a=>a.Contains(dragBar));int col=Array.IndexOf(row,dragBar);double start=99+Math.Abs(score.KeyAt(row[0]))*11,w=(778-start)/row.Length;
  var left=measureHits.First(z=>z.Index==dragBar);var right=measureHits.First(z=>z.Index==dragBar+1);
  double x=start+(col+1)*w+ScoreEdits.BarOffset(col,BarDragX(p),start,778,left.Left,right.Right,row.Length);
  foreach(var hit in barHits.Where(h=>h.Index==dragBar)){
