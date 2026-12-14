@@ -44,7 +44,14 @@ public partial class MainWindow {
  }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
  if(next.Tempo<20||next.Tempo>400)throw new InvalidDataException("Tempo fuera de rango.");next.GrandStaff=parts.Length==1&&next.Staves.Count==2;next.Clef=next.Staves[0].Clef;next.Instrument=next.Staves[0].Program;if(pickup>0&&pickup<next.Capacity)next.PickupTicks=pickup;
- if(VoiceTimeline.Build(next).Any(v=>v.Start+v.Duration>next.CapacityAt(v.Measure)+MeasureLayout.Epsilon))throw new InvalidDataException("Exceso rítmico en una voz.");
- AssignImportedTuplets(next);Reset(next,null);dirty=true;Draw();MessageBox.Show("Importación multipentagrama básica realizada. Revisá las alteraciones y expresiones.");
+ foreach(var group in VoiceTimeline.Build(next).GroupBy(v=>v.Measure)){
+ decimal actualEnd=group.Max(v=>v.Start+v.Duration),nominal=next.CapacityAt(group.Key);
+ if(actualEnd<=nominal+MeasureLayout.Epsilon)continue;
+ decimal tolerance=group.Key==0?Math.Max(8m,nominal*0.01m):nominal*0.01m;
+ if(actualEnd>nominal+tolerance+MeasureLayout.Epsilon)throw new InvalidDataException($"Exceso rítmico en compás {group.Key+1}: {actualEnd:F4} de {nominal:F4} unidades.");
+ next.ImportedMeasureCapacities[group.Key]=actualEnd;
+ }
+ ScoreValidation.Validate(next);
+ AssignImportedTuplets(next);Reset(next,null);dirty=true;Draw();MessageBox.Show("Importación multipentagrama realizada. Revisá las alteraciones y expresiones."+(next.ImportedMeasureCapacities.Count>0?$" Se conservaron {next.ImportedMeasureCapacities.Count} compases con duración excepcional.":""));
  }
 }
