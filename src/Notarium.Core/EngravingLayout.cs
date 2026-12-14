@@ -3,7 +3,7 @@ public static class EngravingLayout {
  // Width demand uses distinct rhythmic columns, accidentals, grace notes and clef changes.
  public static double MeasureDemand(Score s,IEnumerable<VoiceEvent> events){
  var a=events.ToArray();var columns=a.GroupBy(e=>e.Start).ToArray();
- return Math.Max(90,32+columns.Sum(g=>11.0+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?4:0)+(n.ChordAccidentals?.Count>0?5:0)+(n.Grace?6:0); })));
+ return Math.Max(90,26+columns.Sum(g=>7.5+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?2:0)+(n.ChordAccidentals?.Count>0?3:0)+(n.Grace?4:0); })));
  }
  // Conservative ink extents, in the same units as the 10-unit staff-line spacing.
  public static (int Above,int Below) StaffExtents(IEnumerable<Note> notes){
@@ -15,6 +15,13 @@ public static class EngravingLayout {
  below=Math.Max(below,40-low*5+42);
  }
  return(above,below);
+ }
+ public static (int[] Offsets,int Top,int Height) SystemGeometry(Score score,IEnumerable<Note> notes){
+ var groups=notes.ToLookup(n=>n.StaffIndex);
+ var extents=Enumerable.Range(0,score.StaffCount).Select(i=>StaffExtents(groups[i])).ToArray();
+ int[] offsets=new int[score.StaffCount];int top=Math.Max(45,extents[0].Above+5);
+ for(int i=1;i<offsets.Length;i++)offsets[i]=offsets[i-1]+Math.Max(105,extents[i-1].Below+extents[i].Above+8);
+ return(offsets,top,top+offsets[^1]+extents[^1].Below+10);
  }
  public static int StaffGap((int Above,int Below) upper,(int Above,int Below) lower)=>Math.Max(140,upper.Below+lower.Above+16);
  public static Dictionary<int,int> AccidentalColumns(IEnumerable<int> steps){
