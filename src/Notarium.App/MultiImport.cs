@@ -6,6 +6,7 @@ namespace Notarium.App;
 public partial class MainWindow {
  void ImportMultiDocument(XElement root){
  var next=new Score{MeasuresPerSystem=0,Title=(string?)root.Element("work")?.Element("work-title")??"Partitura importada",Subtitle=(string?)root.Element("movement-title")??"",Composer=(string?)root.Descendants("creator").FirstOrDefault()??""};
+ EditorialMetadata.Read(next,root);
  var parts=root.Elements("part").ToArray();if(parts.Length==0)throw new InvalidDataException("No hay partes.");
  bool configured=false;decimal pickup=0;var metersByMeasure=new Dictionary<int,MeterChange>();var linkReader=new MusicXmlLinks.Reader();
  foreach(var part in parts){bool firstPart=!configured;next.MinimumMeasures=Math.Max(next.MinimumMeasures,part.Elements("measure").Count());
