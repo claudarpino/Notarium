@@ -17,7 +17,7 @@ public partial class MainWindow {
  for(int k=-2;k>=step;k-=2)Add(k);
  for(int k=10;k<=step;k+=2)Add(k);
  }
- double BarX(int i,double start,double w){if(i%PerSystem==PerSystem-1)return 778;double offset=score.BarOffsets.TryGetValue(i,out var v)&&double.IsFinite(v)?Math.Clamp(v,-w*.25,w*.25):0;return start+(i%PerSystem+1)*w+offset;}
+ double BarX(int i,double start,double w,int col,int count){if(col==count-1)return 778;double offset=score.BarOffsets.TryGetValue(i,out var v)&&double.IsFinite(v)?Math.Clamp(v,-w*.25,w*.25):0;return start+(col+1)*w+offset;}
  void DrawBar(int i,double x,double top,double bottom){
  string style=score.BarStyles.TryGetValue(i,out var v)?v:"Simple";
  if(style=="Discontinua"){for(double y=top;y<bottom;y+=8)Line(x,y,x,Math.Min(y+4,bottom));return;}
@@ -27,7 +27,7 @@ public partial class MainWindow {
  foreach(double dx in new[]{-10.0,10.0})if(dx<0?left:right){foreach(double dy in new[]{15.0,25.0}){var dot=new Ellipse{Width=4,Height=4,Fill=ScoreInk,IsHitTestVisible=false};Canvas.SetLeft(dot,x+dx-2);Canvas.SetTop(dot,top+dy-2);Staff.Children.Add(dot);}}
  }
  int FindBar(Point p){foreach(var b in barHits)if(Math.Abs(p.X-b.X)<=7&&p.Y>=b.Top-5&&p.Y<=b.Top+45)return b.Index;return -1;}
- void CommitBar(int i,double x){if(i%PerSystem==PerSystem-1)return;double start=99+Math.Abs(score.Key)*11;var m=measureHits.First(z=>z.Index==i);var next=measureHits.First(z=>z.Index==i+1);double offset=ScoreEdits.BarOffset(i,x,start,778,m.Left,next.Right,PerSystem);if(Math.Abs(score.BarOffsets.GetValueOrDefault(i)-offset)<.01)return;Remember();score.BarOffsets[i]=offset;}
+ void CommitBar(int i,double x){if(adaptiveFinalBars.Contains(i))return;var row=displayedSystems.First(a=>a.Contains(i));int col=Array.IndexOf(row,i);double start=99+Math.Abs(score.Key)*11;var m=measureHits.First(z=>z.Index==i);var next=measureHits.First(z=>z.Index==i+1);double offset=ScoreEdits.BarOffset(col,x,start,778,m.Left,next.Right,row.Length);if(Math.Abs(score.BarOffsets.GetValueOrDefault(i)-offset)<.01)return;Remember();score.BarOffsets[i]=offset;}
  bool CanAppend(Note n){var ms=Measures();decimal sum=ms[^1].Sum(i=>score.Notes[i].Ticks);return n.Ticks<=score.CapacityAt(sum+n.Ticks>score.CapacityAt(ms.Count-1)+MeasureLayout.Epsilon?ms.Count:ms.Count-1)&&(ms.Count<AvailableMeasures||sum+n.Ticks<=score.CapacityAt(ms.Count-1)+MeasureLayout.Epsilon);}
  void AddSystem(object s,RoutedEventArgs e){Remember();if(AdaptiveLayout)score.MinimumMeasures=Math.Min(10001,Measures().Count+4);else score.ConfirmedSystems=systemRows+1;Draw();}
  bool Locate(Point p,out int measure,out int step){measure=-1;step=0;foreach(var m in measureHits){if(p.X<m.Left+10||p.X>m.Right-10||p.Y<m.Top-40||p.Y>m.Top+80)continue;measure=m.Index;activeStaff=m.Staff;step=(int)Math.Round((m.Top+40-p.Y)/5);return step>=-8&&step<=16;}return false;}
