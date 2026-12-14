@@ -37,11 +37,18 @@ public sealed class RecoveryStore : IDisposable
         {
             try
             {
-                if (path == SnapshotPath) return File.ReadAllText(path);
-                using var claim = Lock(path);
-                return File.ReadAllText(path);
+                string content;
+                if (path == SnapshotPath) content = File.ReadAllText(path);
+                else { using var claim = Lock(path); content = File.ReadAllText(path); }
+                var score = System.Text.Json.JsonSerializer.Deserialize<Score>(content);
+                if (score == null) continue;
+                ScoreValidation.Validate(score);
+                return content;
             }
             catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            catch (System.Text.Json.JsonException) { continue; }
+            catch (InvalidDataException) { continue; }
         }
         return null;
     }
