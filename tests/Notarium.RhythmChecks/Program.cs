@@ -199,3 +199,8 @@ ScoreEdits.InsertMeasure(independentSystemsAudit,4);independentSystemsAudit.Syst
 Check(EngravingLayout.FixedSystems(independentSystemsAudit,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"one system expands independently");
 var independentSystemsSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(independentSystemsAudit))!;
 Check(EngravingLayout.FixedSystems(independentSystemsSaved,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"individual system widths persist");
+
+var deleteMeasureAudit=new Score{MinimumMeasures=9,ConfirmedSystems=2,SystemMeasureCounts=new(){{0,5}},Notes=new(){new Note(4,Measure:0),new Note(5,Measure:4),new Note(6,Measure:5)},MeterChanges=new(){{4,new(3,4)}}};
+ScoreEdits.DeleteMeasure(deleteMeasureAudit,4);deleteMeasureAudit.SystemMeasureCounts[0]=4;
+Check(deleteMeasureAudit.Notes.Count==2&&deleteMeasureAudit.Notes[1].Measure==4&&deleteMeasureAudit.MeterAt(4).Numerator==3,"delete measure preserves following notes and meter");
+Check(EngravingLayout.FixedSystems(deleteMeasureAudit,8).Select(a=>a.Length).SequenceEqual(new[]{4,4}),"delete measure preserves other system counts");
