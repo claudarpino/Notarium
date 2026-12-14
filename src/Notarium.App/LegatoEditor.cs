@@ -19,7 +19,15 @@ public partial class MainWindow {
  }
  void DrawLegatoCurves(){
  var lookup=hits.ToDictionary(h=>h.Index);var timeline=VoiceTimeline.Build(score);var staffSystems=measureHits.GroupBy(m=>m.Staff).ToDictionary(g=>g.Key,g=>g.GroupBy(m=>m.Top).OrderBy(row=>row.Key).Select(row=>row.OrderBy(m=>m.Left).ToArray()).ToArray());var systemIndices=new Dictionary<(int Staff,int Measure),int>();foreach(var staff in staffSystems)for(int row=0;row<staff.Value.Length;row++)foreach(var m in staff.Value[row])systemIndices[(staff.Key,m.Index)]=row;
- void Curve(double x,double y,double xx,double yy,bool tie){if(xx<=x)return;double sign=tie?1:-1;double arch=Math.Clamp((xx-x)*0.18,8,tie?22:30);var figure=new PathFigure{StartPoint=new Point(x,y+sign*8)};figure.Segments.Add(new QuadraticBezierSegment(new Point((x+xx)/2,(tie?Math.Max(y,yy):Math.Min(y,yy))+sign*arch),new Point(xx,yy+sign*8),true));var geometry=new PathGeometry();geometry.Figures.Add(figure);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geometry,Stroke=ScoreInk,StrokeThickness=1.4,IsHitTestVisible=false});}
+ void Curve(double x,double y,double xx,double yy,bool tie){
+ if(xx<=x)return;
+ double sign=tie?1:-1,span=xx-x,rise=LegatoRules.CurveRise(span,tie);
+ double start=y+sign*8,end=yy+sign*8;
+ var figure=new PathFigure{StartPoint=new Point(x,start)};
+ figure.Segments.Add(new BezierSegment(new Point(x+span/3,start+(end-start)/3+sign*rise*4/3),new Point(x+span*2/3,start+(end-start)*2/3+sign*rise*4/3),new Point(xx,end),true));
+ var geometry=new PathGeometry();geometry.Figures.Add(figure);
+ Staff.Children.Add(new System.Windows.Shapes.Path{Data=geometry,Stroke=ScoreInk,StrokeThickness=1.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,IsHitTestVisible=false});
+ }
  void Span(VoiceEvent a,VoiceEvent b,bool tie){
  if(!lookup.TryGetValue(a.Index,out var h)||!lookup.TryGetValue(b.Index,out var k))return;
  if(!systemIndices.TryGetValue((a.Staff,a.Measure),out int first)||!systemIndices.TryGetValue((b.Staff,b.Measure),out int last))return;
