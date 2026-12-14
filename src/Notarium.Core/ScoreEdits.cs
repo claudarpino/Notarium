@@ -31,6 +31,7 @@ public static class ScoreEdits {
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.ToDictionary(v=>v.Key>=at?v.Key+1:v.Key,v=>v.Value);
  score.SystemBreaks=score.SystemBreaks.Select(v=>v>=at?v+1:v).ToHashSet();score.PageBreaks=score.PageBreaks.Select(v=>v>=at?v+1:v).ToHashSet();
  foreach(int staff in score.ClefChanges.Keys.ToArray())score.ClefChanges[staff]=Shift(score.ClefChanges[staff]);
+ score.KeyChanges=Shift(score.KeyChanges);score.TempoChanges=Shift(score.TempoChanges);
  score.MeterChanges=Shift(score.MeterChanges);score.ImportedMeasureCapacities=Shift(score.ImportedMeasureCapacities);score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
  // Offsets are system-relative; recalculate layout after measure insertion.
  score.BarOffsets.Clear();score.MinimumMeasures=count+1;
@@ -47,6 +48,9 @@ public static class ScoreEdits {
  for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>at)score.Notes[i]=n with{Measure=n.Measure-1};}
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.Where(v=>v.Key!=at).ToDictionary(v=>v.Key>at?v.Key-1:v.Key,v=>v.Value);
  foreach(int staff in score.ClefChanges.Keys.ToArray()){string followingClef=score.ClefAt(staff,at+1);score.ClefChanges[staff]=Shift(score.ClefChanges[staff]);if(at<count-1&&score.ClefAt(staff,at)!=followingClef)score.ClefChanges[staff][at]=followingClef;}
+ int followingKey=score.KeyAt(at+1),followingTempo=score.TempoAt(at+1);
+ score.KeyChanges=Shift(score.KeyChanges);score.TempoChanges=Shift(score.TempoChanges);
+ if(at<count-1){if(score.KeyAt(at)!=followingKey)score.KeyChanges[at]=followingKey;if(score.TempoAt(at)!=followingTempo)score.TempoChanges[at]=followingTempo;}
  var following=score.MeterAt(at+1);
  score.MeterChanges=Shift(score.MeterChanges);
  if(at<count-1&&score.MeterAt(at)!=following)score.MeterChanges[at]=following;
