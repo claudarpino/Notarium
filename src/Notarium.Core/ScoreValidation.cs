@@ -4,6 +4,7 @@ public static class ScoreValidation {
  public static void Validate(Score s){
  if(s.Staves==null||s.Staves.Count>15||s.Staves.Any(p=>p==null||p.Kind is not ("Standard" or "GuitarTab" or "BassTab" or "Drums")||p.Clef is not ("Sol" or "Fa" or "Do")||p.Program<0||p.Program>127))throw new InvalidDataException("Pentagramas inválidos.");
  if(s.Numerator<1||s.Numerator>32||!Durations.Contains(s.Denominator)||s.PickupTicks<0||s.PickupTicks>=s.Capacity||Math.Abs((long)s.Key)>7||s.Tempo<20||s.Tempo>400||s.Instrument<0||s.Instrument>127||s.Clef is not ("Sol" or "Fa" or "Do")||s.MinimumMeasures<0||s.MinimumMeasures>10001||s.ConfirmedSystems<1||s.ConfirmedSystems>10001||s.MeasuresPerSystem<0||s.MeasuresPerSystem>8)throw new InvalidDataException("Configuración inválida.");
+ if(s.SystemBreaks==null||s.PageBreaks==null||s.SystemBreaks.Concat(s.PageBreaks).Any(v=>v<1||v>10000))throw new InvalidDataException("Saltos de maquetación inválidos.");
  if(s.SystemMeasureCounts==null||s.SystemMeasureCounts.Any(v=>v.Key<0||v.Key>10000||v.Value<1||v.Value>8))throw new InvalidDataException("Distribución por sistema inválida.");
  if(s.MeterChanges==null||s.MeterChanges.Any(v=>v.Key<0||v.Key>10000||v.Value==null||v.Value.Numerator<1||v.Value.Numerator>32||!Durations.Contains(v.Value.Denominator)))throw new InvalidDataException("Cambios de compás inválidos.");
  if(s.ImportedMeasureCapacities==null||s.ImportedMeasureCapacities.Any(v=>v.Key<0||v.Key>10000||v.Value<=0||v.Value>8192))throw new InvalidDataException("Duraciones de compás importadas inválidas.");
