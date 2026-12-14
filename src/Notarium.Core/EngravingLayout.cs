@@ -29,6 +29,14 @@ public static class EngravingLayout {
  foreach(int step in steps.Distinct().OrderByDescending(v=>v)){int c=0;while(c<last.Count&&last[c]-step<6)c++;if(c==last.Count)last.Add(step);else last[c]=step;result[step]=c;}
  return result;
  }
+ public static List<int[]> FixedSystems(Score score,int measures){
+ var result=new List<int[]>();int start=0;
+ for(int row=0;row<score.ConfirmedSystems||start<measures;row++){
+ int count=score.SystemMeasureCounts.GetValueOrDefault(row,score.FixedMeasuresPerSystem);
+ count=Math.Clamp(count,1,8);result.Add(Enumerable.Range(start,count).ToArray());start+=count;
+ }
+ return result;
+ }
  public static List<int[]> Systems(IReadOnlyList<double> demands,double width){
  var result=new List<int[]>();var row=new List<int>();double used=0;
  for(int i=0;i<demands.Count;i++){double demand=Math.Min(width,Math.Max(90,demands[i]));if(row.Count>0&&(used+demand>width||row.Count==4)){result.Add(row.ToArray());row.Clear();used=0;}row.Add(i);used+=demand;}
