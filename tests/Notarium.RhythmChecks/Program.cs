@@ -141,3 +141,8 @@ Check(advancedChordPitches[0][6]==-1&&advancedChordPitches[0][8]==1,"independent
 var advancedChordEvent=VoiceTimeline.Build(advancedChordAudit).Single();
 Check(advancedChordEvent.Start==32&&advancedChordEvent.Duration==48,"exact imported timing");
 ScoreValidation.Validate(advancedChordAudit);
+
+var graceAuditScore=new Score{Notes=new(){new(3,8,Measure:0,ImportedStart:0,Grace:true),new(4,8,Measure:0,ImportedStart:0,Grace:true),new(5,4,Measure:0,ImportedStart:0),new(6,4,Measure:0,ImportedStart:64)}};
+var graceAuditEvents=LegatoRules.Schedule(graceAuditScore,new[]{0},i=>new[]{60+graceAuditScore.Notes[i].Step});
+Check(graceAuditEvents.Count==8&&graceAuditEvents.Any(e=>e.Index==2&&e.On&&e.Time==16)&&graceAuditEvents.Any(e=>e.Index==3&&e.On&&e.Time==64),"grace playback preserves following note timing");
+Check(VoiceTimeline.Build(graceAuditScore).Where(e=>graceAuditScore.Notes[e.Index].Grace).All(e=>e.Duration==0),"grace notes consume no written duration");
