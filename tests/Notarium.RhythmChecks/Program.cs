@@ -167,3 +167,10 @@ Check(MusicXmlCursor.AlignLane(1664m/  7.5m,222m,50,3,"11")==222m,"source measur
 Check(MusicXmlCursor.AlignLane(230m,222m,50,3,"11")==230m,"positive gap preserved");
 bool overlapAuditRejected=false;try{MusicXmlCursor.AlignLane(220m,222m,50,3,"11");}catch(InvalidDataException){overlapAuditRejected=true;}
 Check(overlapAuditRejected,"substantial overlap rejected");
+
+var exceptionalMeasureAudit=new Score{ImportedMeasureCapacities=new(){{0,264m},{28,256.4m},{47,256.26666666666666666666666667m},{51,256.8m},{54,256.13333333333333333333333333m}},Notes=new(){new(4,1,Measure:0,ImportedStart:0,ImportedTicks:256),new(5,32,Measure:0,ImportedStart:256,ImportedTicks:8),new(6,4,Measure:1,ImportedStart:0)}};
+ScoreValidation.Validate(exceptionalMeasureAudit);
+Check(VoiceTimeline.MeasureStart(exceptionalMeasureAudit,1)==264m&&VoiceTimeline.MeasureStart(exceptionalMeasureAudit,29)==7432.4m,"exceptional measure durations included in absolute timing");
+var exceptionalMeasureRoundtrip=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(exceptionalMeasureAudit))!;
+ScoreValidation.Validate(exceptionalMeasureRoundtrip);
+Check(exceptionalMeasureRoundtrip.CapacityAt(0)==264m&&exceptionalMeasureRoundtrip.CapacityAt(28)==256.4m,"exceptional measure capacities survive native save");
