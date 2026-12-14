@@ -2,7 +2,7 @@ using System.Xml.Linq;
 using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
- XElement StaffClef(int staff,bool numbered,string? local=null){string c=local??score.ClefAt(staff);var el=new XElement("clef",new XElement("sign",c=="Fa"?"F":c=="Do"?"C":"G"),new XElement("line",c=="Fa"?4:c=="Do"?3:2));if(numbered)el.SetAttributeValue("number",staff+1);return el;}
+ XElement StaffClef(int staff,bool numbered,string? local=null){string c=local??score.ClefAt(staff);var el=ClefRules.ToXml(c);if(numbered)el.SetAttributeValue("number",staff+1);return el;}
  static XElement XmlMeter(MeterChange meter){var el=new XElement("time",new XElement("beats",meter.Numerator),new XElement("beat-type",meter.Denominator));if(meter.Hidden)el.SetAttributeValue("print-object","no");return el;}
  void ExportMultiXml(string target){
  var root=new XElement("score-partwise",new XAttribute("version","4.0"),new XElement("work",new XElement("work-title",score.Title)),new XElement("movement-title",score.Subtitle),new XElement("identification",new XElement("creator",new XAttribute("type","composer"),score.Composer)));
