@@ -1,5 +1,21 @@
 namespace Notarium.Core;
 public static class EngravingLayout {
+ // Width demand uses distinct rhythmic columns, accidentals, grace notes and clef changes.
+ public static double MeasureDemand(Score s,IEnumerable<VoiceEvent> events){
+ var a=events.ToArray();var columns=a.GroupBy(e=>e.Start).ToArray();
+ return Math.Max(90,40+columns.Sum(g=>14.0+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?7:0)+(n.ChordAccidentals?.Count>0?8:0)+(n.Grace?6:0); })));
+ }
+ public static List<int[]> Systems(IReadOnlyList<double> demands,double width){
+ var result=new List<int[]>();var row=new List<int>();double used=0;
+ for(int i=0;i<demands.Count;i++){double demand=Math.Min(width,Math.Max(90,demands[i]));if(row.Count>0&&(used+demand>width||row.Count==4)){result.Add(row.ToArray());row.Clear();used=0;}row.Add(i);used+=demand;}
+ if(row.Count>0)result.Add(row.ToArray());return result;
+ }
+ public static double[] Boundaries(IReadOnlyList<double> demands,double left,double right){
+ double total=demands.Sum(d=>Math.Max(90,d));var result=new double[demands.Count+1];result[0]=left;
+ for(int i=0;i<demands.Count;i++)result[i+1]=result[i]+(right-left)*Math.Max(90,demands[i])/total;
+ if(demands.Count>0)result[^1]=right;return result;
+ }
+
  public static double[] ManualPositions(Score score,IReadOnlyList<int> ids,double[] automatic,double left,double right){
  var xs=(double[])automatic.Clone();double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;
  foreach(var lane in Enumerable.Range(0,ids.Count).GroupBy(j=>(score.Notes[ids[j]].StaffIndex,score.Notes[ids[j]].Voice))){
