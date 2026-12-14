@@ -1,5 +1,9 @@
 # Notarium
 
+## 1.1.1 — cabecera editorial e instalador
+
+La próxima distribución incluye `Notarium-1.1.1-Setup-win-x64.exe` (asistente en español por usuario, accesos directos y registro opcional de archivos `.notarium`) y el ZIP portátil. No requiere instalar .NET por separado. Las instalaciones antiguas hechas con PowerShell se conservan separadas; el nuevo instalador utiliza su propia carpeta por defecto. El registro de extensión no reemplaza preferencias de aplicaciones predeterminadas de Windows. El instalador no está firmado con certificado Authenticode. Validación de distribución pendiente.
+
 ## Versión 1.1.0 — preparación de distribución
 
 Editor de partituras offline para Windows x64. Nuevas funciones: distribución adaptable y compases independientes por sistema, saltos de sistema y página, 18 claves con cambios por compás o línea, armaduras y tempos dinámicos, metrónomo y reproducción con mapa de tempos, importación MXL y MusicXML ampliada. Consultá [CHANGELOG](CHANGELOG.md) y el [informe de auditoría](docs/AUDITORIA-1.1.0.md). La publicación definitiva está condicionada a las pruebas de compilación y arranque. La versión 1.0.0 permanece disponible como respaldo.
