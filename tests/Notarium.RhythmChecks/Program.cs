@@ -152,3 +152,8 @@ var voiceReuseAuditMap=MusicXmlVoiceMap.BuildByMeasure(voiceReuseAuditGroups,2);
 Check(voiceReuseAuditMap.Count==6&&voiceReuseAuditGroups.All(g=>g.Select(n=>voiceReuseAuditMap[n]).Distinct().Count()==g.Length),"six source labels map to four nonconflicting lanes");
 bool voiceReuseAuditRejected=false;try{MusicXmlVoiceMap.BuildByMeasure(new[]{new[]{"1","2","3","4","5"}},1);}catch(InvalidDataException){voiceReuseAuditRejected=true;}
 Check(voiceReuseAuditRejected,"reject five conflicting voices");
+
+foreach(int units in new[]{1917,1916,1908,1918})Check(MusicXmlCursor.Move(units*64m/480,256,true,256,"audit")==0,"rounded full-measure rewind "+units);
+Check(MusicXmlCursor.Move(64,32,true,256,"audit")==32,"ordinary backup unchanged");
+bool cursorAuditRejected=false;try{MusicXmlCursor.Move(10,32,true,256,"audit");}catch(InvalidDataException){cursorAuditRejected=true;}
+Check(cursorAuditRejected,"reject genuine negative cursor");
