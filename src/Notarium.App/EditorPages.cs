@@ -6,12 +6,23 @@ using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
  TextBlock? editorPageTitle;
- double SystemOrigin(int row)=>PageLayout.EditorSystemY(row,SystemHeight);
+ double[] rowOrigins=Array.Empty<double>();
+ int editorPageCount=1;
+ double SystemOrigin(int row)=>rowOrigins[row];
  void PrepareEditorPages(int rows){
  editorPageTitle=null;
  
  double scale=PageLayout.EditorScale(SystemHeight),height=PageLayout.A4Height/scale,gap=PageLayout.EditorGap/scale,width=PageLayout.A4Width/scale;
- int per=PageLayout.SystemsPerPage(SystemHeight),pages=(rows+per-1)/per;
+ rowOrigins=new double[rows];int pageIndex=0;double yUsed=0;
+ for(int row=0;row<rows;row++){
+ double header=pageIndex==0?PageLayout.Header:15;
+ double h=rowGeometry.Length>row?rowGeometry[row].Height:SystemHeight;
+ double capacity=height-2*PageLayout.Margin/scale-PageLayout.Footer/scale-header-15;
+ if(yUsed>0&&yUsed+h>capacity){pageIndex++;yUsed=0;header=15;}
+ rowOrigins[row]=pageIndex*(height+gap)+PageLayout.Margin/scale+header+yUsed;
+ yUsed+=h;
+ }
+ int pages=editorPageCount=pageIndex+1;
  StaffScale.ScaleX=StaffScale.ScaleY=printingVoices?1:scale;
  Staff.Width=800;Staff.Height=pages*height+(pages-1)*gap;
  double left=(800-width)/2,margin=PageLayout.Margin/scale;
