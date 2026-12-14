@@ -26,7 +26,7 @@ public static class MusicXmlAttributes {
  var st=item.Element("staves");int n=(int?)st??staves;Constant(st,n==staves,"cantidad de pentagramas");staves=n;
  foreach(var c in item.Elements("clef").ToArray()){
  int staff=(int?)c.Attribute("number")??1;var value=((string?)c.Element("sign")??"G",(int?)c.Element("line")??2,(int?)c.Element("clef-octave-change")??0);
- var prior=clefs.GetValueOrDefault(staff,("G",2,0));if(value.Item3!=0||value.Item1=="G"&&value.Item2!=2||value.Item1=="F"&&value.Item2!=4||value.Item1=="C"&&value.Item2!=3||value.Item1 is not ("G" or "F" or "C"))throw new InvalidDataException($"Clave no compatible en compás {number}.");
+ var prior=clefs.GetValueOrDefault(staff,("G",2,0));_ = ClefRules.FromXml(value.Item1,value.Item2,value.Item3);
  if(!first&&value==prior)c.Remove();clefs[staff]=value;
  }
  if(!first){item.Element("divisions")?.Remove();if(!item.HasElements)item.Remove();}
