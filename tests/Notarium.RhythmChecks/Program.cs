@@ -114,3 +114,16 @@ foreach(int count in new[]{100,500,1000,5000,10000}){
  Check(stressEvents.Zip(stressEvents.Skip(1),(a,b)=>a.Time<=b.Time).All(x=>x),"stress chronological MIDI "+count);
  Console.WriteLine($"STRESS notes={count} measures={measures.Count} elapsed_ms={timer.Elapsed.TotalMilliseconds:F1} allocated_bytes={GC.GetTotalAllocatedBytes(true)-initialMemory}");
 }
+
+var mxlAuditPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".mxl");
+try{
+ using(var archive=System.IO.Compression.ZipFile.Open(mxlAuditPath,System.IO.Compression.ZipArchiveMode.Create)){
+  using(var writer=new StreamWriter(archive.CreateEntry("META-INF/container.xml").Open()))writer.Write("<container><rootfiles><rootfile full-path=\"scores/test.musicxml\" media-type=\"application/vnd.recordare.musicxml+xml\"/></rootfiles></container>");
+  using(var writer=new StreamWriter(archive.CreateEntry("scores/test.musicxml").Open()))writer.Write("<score-partwise version=\"4.0\"><part id=\"P1\"/></score-partwise>");
+ }
+ Check(MusicXmlPackage.Load(mxlAuditPath).Root?.Name.LocalName=="score-partwise","compressed MusicXML manifest and nested score");
+ File.Delete(mxlAuditPath);
+ using(var archive=System.IO.Compression.ZipFile.Open(mxlAuditPath,System.IO.Compression.ZipArchiveMode.Create)){archive.CreateEntry("unrelated.txt");}
+ bool rejectedMxl=false;try{MusicXmlPackage.Load(mxlAuditPath);}catch(InvalidDataException){rejectedMxl=true;}
+ Check(rejectedMxl,"reject invalid MXL container");
+}finally{File.Delete(mxlAuditPath);}
