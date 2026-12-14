@@ -157,3 +157,8 @@ foreach(int units in new[]{1917,1916,1908,1918})Check(MusicXmlCursor.Move(units*
 Check(MusicXmlCursor.Move(64,32,true,256,"audit")==32,"ordinary backup unchanged");
 bool cursorAuditRejected=false;try{MusicXmlCursor.Move(10,32,true,256,"audit");}catch(InvalidDataException){cursorAuditRejected=true;}
 Check(cursorAuditRejected,"reject genuine negative cursor");
+
+Check(MusicXmlCursor.Move(191.6m,192m,true,256m,"31")==0,"partial rewind rounding at measure 31");
+Check(MusicXmlCursor.Move(191.6m,190m,true,256m,"31")==1.6m,"positive partial rewind unchanged");
+bool partialRewindRejected=false;try{MusicXmlCursor.Move(180m,192m,true,256m,"31");}catch(InvalidDataException){partialRewindRejected=true;}
+Check(partialRewindRejected,"reject substantial partial rewind underflow");
