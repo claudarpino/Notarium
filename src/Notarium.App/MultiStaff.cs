@@ -4,19 +4,12 @@ using Notarium.Core;
 namespace Notarium.App;
 public partial class MainWindow {
  int activeStaff;
- int[] staffOffsets=Array.Empty<int>();
- int adaptiveSystemHeight,adaptiveTop=55;
- int SystemHeight=>adaptiveSystemHeight>0?adaptiveSystemHeight:140*score.StaffCount;
- int StaffOffset(int staff)=>staffOffsets.Length==score.StaffCount?staffOffsets[staff]:staff*140;
- void PrepareVerticalLayout(bool adaptive){
- adaptiveSystemHeight=0;adaptiveTop=55;staffOffsets=Array.Empty<int>();
- if(!adaptive)return;
- var byStaff=score.Notes.ToLookup(n=>n.StaffIndex);
- var extents=Enumerable.Range(0,score.StaffCount).Select(i=>EngravingLayout.StaffExtents(byStaff[i])).ToArray();
- staffOffsets=new int[score.StaffCount];
- adaptiveTop=Math.Max(55,extents[0].Above+8);
- for(int i=1;i<staffOffsets.Length;i++)staffOffsets[i]=staffOffsets[i-1]+EngravingLayout.StaffGap(extents[i-1],extents[i]);
- adaptiveSystemHeight=Math.Max(140*score.StaffCount,adaptiveTop+staffOffsets[^1]+extents[^1].Below+18);
+ (int[] Offsets,int Top,int Height)[] rowGeometry=Array.Empty<(int[],int,int)>();
+ int SystemHeight=>rowGeometry.Length>0?rowGeometry.Max(g=>g.Height):140*score.StaffCount;
+ int StaffOffset(int row,int staff)=>rowGeometry.Length>row?rowGeometry[row].Offsets[staff]:staff*140;
+ int StaffTop(int row)=>rowGeometry.Length>row?rowGeometry[row].Top:55;
+ void PrepareVerticalLayout(bool adaptive,List<int[]> systems,List<List<int>> measures){
+ rowGeometry=adaptive?systems.Select(row=>EngravingLayout.SystemGeometry(score,row.SelectMany(m=>measures[m]).Select(i=>score.Notes[i]))).ToArray():Array.Empty<(int[],int,int)>();
  }
  void SyncStaves(){if(StaffSelector==null)return;activeStaff=Math.Clamp(activeStaff,0,score.StaffCount-1);StaffSelector.ItemsSource=score.Staves.Count==0?new[]{"Pentagrama 1"}:score.Staves.Select(p=>p.Name).ToArray();StaffSelector.SelectedIndex=activeStaff;}
  void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){Clef.SelectedIndex=score.ClefAt(activeStaff)=="Fa"?1:score.ClefAt(activeStaff)=="Do"?2:0;} }
