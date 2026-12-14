@@ -1,8 +1,8 @@
-# Notarium
+# Calderón Studio (antes Notarium)
 
 ## 1.1.1 — cabecera editorial e instalador
 
-La próxima distribución incluye `Notarium-1.1.1-Setup-win-x64.exe` (asistente en español por usuario, accesos directos y registro opcional de archivos `.notarium`) y el ZIP portátil. No requiere instalar .NET por separado. Las instalaciones antiguas hechas con PowerShell se conservan separadas; el nuevo instalador utiliza su propia carpeta por defecto. El registro de extensión no reemplaza preferencias de aplicaciones predeterminadas de Windows. El instalador no está firmado con certificado Authenticode. Validación de distribución pendiente.
+La próxima distribución incluye `Calderon-Studio-1.1.1-Setup-win-x64.exe` (asistente en español por usuario, accesos directos y registro opcional de archivos `.notarium`) y el ZIP portátil. No requiere instalar .NET por separado. Las instalaciones antiguas hechas con PowerShell se conservan separadas; el nuevo instalador utiliza su propia carpeta por defecto. El registro de extensión no reemplaza preferencias de aplicaciones predeterminadas de Windows. El instalador no está firmado con certificado Authenticode. Validación de distribución pendiente.
 
 ## Versión 1.1.0 — preparación de distribución
 
