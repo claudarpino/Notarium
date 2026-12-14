@@ -16,7 +16,8 @@ public static class PitchRules {
  public static Dictionary<int,Dictionary<int,int>> Resolve(Score s,List<List<int>> measures){
  var result=new Dictionary<int,Dictionary<int,int>>();var prior=new Dictionary<(int,int),int>();
  foreach(var measure in measures){var state=new Dictionary<(int,int),int>();foreach(int i in measure){var n=s.Notes[i];var pitches=new Dictionary<int,int>();if(!n.Rest){foreach(int step in new[]{n.Step}.Concat((n.Chord??Array.Empty<int>()).Select(v=>n.Step+v)).Distinct()){int degree=((Baseline(s.ClefOf(n))+step)%7+7)%7;int alt=state.TryGetValue((n.StaffIndex,Baseline(s.ClefOf(n))+step),out int saved)?saved:KeyAlter(s.Key,degree);
- if(step==n.Step&&n.Accidental!=0){alt=Explicit(n.Accidental);state[(n.StaffIndex,Baseline(s.ClefOf(n))+step)]=alt;}
+ if(step!=n.Step&&n.ChordAccidentals!=null&&n.ChordAccidentals.TryGetValue(step-n.Step,out int chordAcc)){alt=chordAcc;state[(n.StaffIndex,Baseline(s.ClefOf(n))+step)]=alt;}
+ else if(step==n.Step&&n.Accidental!=0){alt=Explicit(n.Accidental);state[(n.StaffIndex,Baseline(s.ClefOf(n))+step)]=alt;}
  else if(prior.TryGetValue((n.StaffIndex,n.Voice),out int p)&&s.Notes[p].Tie&&result[p].TryGetValue(step+Baseline(s.ClefOf(n))-Baseline(s.ClefOf(s.Notes[p])),out int tied))alt=tied;
  pitches[step]=alt;}}result[i]=pitches;prior[(n.StaffIndex,n.Voice)]=i;}}
  return result;}
