@@ -162,3 +162,8 @@ Check(MusicXmlCursor.Move(191.6m,192m,true,256m,"31")==0,"partial rewind roundin
 Check(MusicXmlCursor.Move(191.6m,190m,true,256m,"31")==1.6m,"positive partial rewind unchanged");
 bool partialRewindRejected=false;try{MusicXmlCursor.Move(180m,192m,true,256m,"31");}catch(InvalidDataException){partialRewindRejected=true;}
 Check(partialRewindRejected,"reject substantial partial rewind underflow");
+
+Check(MusicXmlCursor.AlignLane(1664m/  7.5m,222m,50,3,"11")==222m,"source measure 50 one tick overlap");
+Check(MusicXmlCursor.AlignLane(230m,222m,50,3,"11")==230m,"positive gap preserved");
+bool overlapAuditRejected=false;try{MusicXmlCursor.AlignLane(220m,222m,50,3,"11");}catch(InvalidDataException){overlapAuditRejected=true;}
+Check(overlapAuditRejected,"substantial overlap rejected");
