@@ -1,5 +1,5 @@
 namespace Notarium.Core;
-public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null, int BeamMode=0, int Voice=1, int? Measure=null, string Lyric="", string Harmony="", string Ornament="", bool Fermata=false, int StaffIndex=0, int TabString=1, int Fret=0, int DrumPitch=38)
+public sealed record Note(int Step, int Duration=4, bool Rest=false, bool Dotted=false, int Accidental=0, int[]? Chord=null, string Dynamic="mf", string Articulation="", bool Tie=false, bool Slur=false, bool DoubleDotted=false, int StemDirection=0, double? Horizontal=null, int TupletActual=1, int TupletNormal=1, string? TupletGroup=null, int BeamMode=0, int Voice=1, int? Measure=null, string Lyric="", string Harmony="", string Ornament="", bool Fermata=false, int StaffIndex=0, int TabString=1, int Fret=0, int DrumPitch=38, string? LocalClef=null)
 {
  public int BaseTicks => (256/Duration)*(DoubleDotted?7:Dotted?6:4)/4;
  public decimal Ticks => (decimal)BaseTicks*TupletNormal/Math.Max(1,TupletActual);
@@ -9,6 +9,7 @@ public sealed class Score {
  public List<StaffPart> Staves {get;set;}=new();
  public bool GrandStaff {get;set;}
  public string ClefAt(int staff)=>staff>=0&&staff<Staves.Count?Staves[staff].Clef:Clef;
+ public string ClefOf(Note n)=>n.LocalClef??ClefAt(n.StaffIndex);
  public int StaffCount=>Math.Max(1,Staves.Count);
  public string Title {get;set;}="Nueva partitura";
  public int[] VoicePrograms {get;set;}=new[]{-1,-1,-1,-1};
