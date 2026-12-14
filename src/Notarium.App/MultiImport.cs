@@ -30,16 +30,16 @@ public partial class MainWindow {
  bool grace=el.Element("grace")!=null;if(length<=0&&!grace)throw new InvalidDataException("Duración inválida.");
  int type=Array.IndexOf(XmlTypes,(string?)el.Element("type"));if(type<0&&rest)type=0;if(type<0&&grace)type=3;if(type<0)throw new InvalidDataException("Figura no compatible.");
  int dots=el.Elements("dot").Count(),actual=(int?)el.Element("time-modification")?.Element("actual-notes")??1,normal=(int?)el.Element("time-modification")?.Element("normal-notes")??1;
- int step=4,acc=0;if(!rest){var pitch=el.Element("pitch")??throw new InvalidDataException("Altura ausente.");int degree=Array.IndexOf(XmlSteps,(string?)pitch.Element("step")),alt=(int?)pitch.Element("alter")??0;if(degree<0||alt< -2||alt>2)throw new InvalidDataException("Altura inválida.");step=7*((int?)pitch.Element("octave")??4)+degree-PitchRules.Baseline(localClefs[staff]);int expected = accidentals.GetValueOrDefault((staff,step), PitchRules.KeyAlter(next.Key,degree));
- if (chord && alt != expected) throw new InvalidDataException("Alteración individual de acorde no compatible.");
+ int step=4,acc=0;if(!rest){var pitch=el.Element("pitch")??throw new InvalidDataException("Altura ausente.");int degree=Array.IndexOf(XmlSteps,(string?)pitch.Element("step")),alt=(int?)pitch.Element("alter")??0;if(degree<0||alt< -2||alt>2)throw new InvalidDataException("Altura inválida.");step=7*((int?)pitch.Element("octave")??4)+degree-PitchRules.Baseline(localClefs[staff]);int expected = accidentals.GetValueOrDefault((staff,step+PitchRules.Baseline(localClefs[staff])), PitchRules.KeyAlter(next.Key,degree));
+ 
  bool explicitSign = el.Element("accidental") != null;
  bool endsTie = el.Elements("tie").Any(t => (string?)t.Attribute("type") == "stop");
  acc = PitchRules.ImportedAccidental(alt,expected,explicitSign || endsTie);
- if (!chord && acc != 0) accidentals[(staff,step)] = alt;}
+ if (acc != 0) accidentals[(staff,step+PitchRules.Baseline(localClefs[staff]))] = alt;}
  if(dots>2||actual<1||actual>128||normal<1||normal>128||step< -42||step>42)throw new InvalidDataException("Figura fuera del rango.");
  var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any(),LocalClef:localClefs[staff]==next.ClefAt(staff)?null:localClefs[staff],ImportedTicks:grace?null:length,ImportedStart:chord?lastStart:cursor,Grace:grace);
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
- if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>14||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray()};continue;}
+ if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>42||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");var alterations=new Dictionary<int,int>(prior.ChordAccidentals??new());alterations[interval]=(int?)el.Element("pitch")?.Element("alter")??0;next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray(),ChordAccidentals=alterations};continue;}
  decimal occupied=used.GetValueOrDefault(lane);if(cursor<occupied-0.0001m)throw new InvalidDataException("Solapamiento interno en una voz no compatible.");lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(linkReader.Read(n,el));
  }if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
