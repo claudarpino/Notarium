@@ -11,7 +11,7 @@ public static class ScoreEdits {
  if(staff<0||staff>=score.StaffCount||from<0||until<=from||until>10001||!ClefRules.IsValid(clef))return false;
  return VoiceTimeline.Build(score).Where(e=>e.Staff==staff&&e.Measure>=from&&e.Measure<until).All(e=>{var n=score.Notes[e.Index];int step=n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef);return n.Rest||step>=-42&&step<=42;});
  }
- public static void ChangeClef(Score score,int staff,int from,string clef){
+ public static void ChangeClef(Score score,int staff,int from,string clef,int until=10001){
  if(!CanChangeClef(score,staff,from,clef,until))throw new ArgumentException("Cambio de clave fuera de rango.");
  string restore=score.ClefAt(staff,until);
  VoiceTimeline.Pin(score);
