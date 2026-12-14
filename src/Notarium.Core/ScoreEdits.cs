@@ -7,21 +7,23 @@ public static class ScoreEdits {
  if(staff==0)score.Instrument=program;
  }
 
- public static bool CanChangeClef(Score score,int staff,int from,string clef){
- if(staff<0||staff>=score.StaffCount||from<0||!ClefRules.IsValid(clef))return false;
- return VoiceTimeline.Build(score).Where(e=>e.Staff==staff&&e.Measure>=from).All(e=>{var n=score.Notes[e.Index];int step=n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef);return n.Rest||step>=-42&&step<=42;});
+ public static bool CanChangeClef(Score score,int staff,int from,string clef,int until=10001){
+ if(staff<0||staff>=score.StaffCount||from<0||until<=from||until>10001||!ClefRules.IsValid(clef))return false;
+ return VoiceTimeline.Build(score).Where(e=>e.Staff==staff&&e.Measure>=from&&e.Measure<until).All(e=>{var n=score.Notes[e.Index];int step=n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef);return n.Rest||step>=-42&&step<=42;});
  }
  public static void ChangeClef(Score score,int staff,int from,string clef){
- if(!CanChangeClef(score,staff,from,clef))throw new ArgumentException("Cambio de clave fuera de rango.");
+ if(!CanChangeClef(score,staff,from,clef,until))throw new ArgumentException("Cambio de clave fuera de rango.");
+ string restore=score.ClefAt(staff,until);
  VoiceTimeline.Pin(score);
  for(int i=0;i<score.Notes.Count;i++){
- var n=score.Notes[i];if(n.StaffIndex!=staff||n.Measure<from)continue;
+ var n=score.Notes[i];if(n.StaffIndex!=staff||n.Measure<from||n.Measure>=until)continue;
  score.Notes[i]=n with{Step=n.Rest?n.Step:n.Step+PitchRules.Baseline(score.ClefOf(n))-PitchRules.Baseline(clef),LocalClef=null};
  }
  if(!score.ClefChanges.TryGetValue(staff,out var changes))score.ClefChanges[staff]=changes=new();
- foreach(int key in changes.Keys.Where(k=>k>=from).ToArray())changes.Remove(key);
+ foreach(int key in changes.Keys.Where(k=>k>=from&&k<until).ToArray())changes.Remove(key);
  if(from==0){if(score.Staves.Count>0)score.Staves[staff]=score.Staves[staff] with{Clef=clef};if(staff==0)score.Clef=clef;}
  else changes[from]=clef;
+ if(until<=10000)changes[until]=restore;
  }
  public static void InsertMeasure(Score score,int at){
  int count=MeasureLayout.Measures(score).Count;if(at<0||at>count||count>=10001||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
