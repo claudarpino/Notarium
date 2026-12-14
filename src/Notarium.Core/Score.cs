@@ -23,6 +23,8 @@ public sealed class Score {
  public bool AutoBeam {get;set;}=true;
  public string BeatGrouping {get;set;}="";
  public int MinimumMeasures {get;set;}
+ public int MeasuresPerSystem {get;set;}=4;
+ public int FixedMeasuresPerSystem=>MeasuresPerSystem==0?4:MeasuresPerSystem;
  public int ConfirmedSystems {get;set;}=1;
  public Dictionary<int,double> BarOffsets {get;set;}=new();
  public Dictionary<int,string> BarStyles {get;set;}=new();
