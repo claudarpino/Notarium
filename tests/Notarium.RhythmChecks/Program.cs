@@ -260,3 +260,8 @@ Check(dynamicAudit.KeyAt(1)==1&&dynamicAudit.TempoAt(1)==60,"dynamic maps shift 
 var dynamicKeyXml=System.Xml.Linq.XElement.Parse("<part><measure><attributes><divisions>4</divisions><key><fifths>0</fifths></key></attributes></measure><measure><attributes><key><fifths>2</fifths></key></attributes></measure></part>");
 MusicXmlAttributes.Normalize(dynamicKeyXml);
 Check(dynamicKeyXml.Descendants("fifths").Select(v=>(int)v).SequenceEqual(new[]{0,2}),"MusicXML normalization retains key changes");
+
+var manualBarAudit=EngravingLayout.OffsetBoundaries(new[]{100d,250d,500d,778d},new[]{0,1,2},new Dictionary<int,double>{{0,35},{1,-20},{2,99}});
+Check(manualBarAudit.SequenceEqual(new[]{100d,285d,480d,778d}),"manual bar offsets preserve adaptive widths and final boundary");
+var emptySystemsAudit=new Score{MinimumMeasures=8,ConfirmedSystems=2};
+Check(MeasureLayout.Measures(emptySystemsAudit).Count==8&&EngravingLayout.FixedSystems(emptySystemsAudit,8).Count==2,"empty added systems retain all measure slots");
