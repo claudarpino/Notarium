@@ -276,3 +276,8 @@ Check(EditorialMetadata.Credits(editorialLegacy).SequenceEqual(new[]{"Música: A
 var editorialXml=new System.Xml.Linq.XElement("score-partwise",new System.Xml.Linq.XElement("work",new System.Xml.Linq.XElement("work-title",editorialAudit.Title)),new System.Xml.Linq.XElement("movement-title",editorialAudit.Subtitle),EditorialMetadata.Identification(editorialAudit));
 var editorialImported=new Score();EditorialMetadata.Read(editorialImported,editorialXml);
 Check(editorialImported.Title==editorialAudit.Title&&editorialImported.Subtitle==editorialAudit.Subtitle&&EditorialMetadata.Credits(editorialImported).SequenceEqual(EditorialMetadata.Credits(editorialAudit))&&editorialImported.Genre==editorialAudit.Genre&&editorialImported.Source==editorialAudit.Source,"editorial MusicXML roundtrip");
+
+Check(LegatoRules.CurveRise(5,true)>=6&&LegatoRules.CurveRise(20,true)>=6,"short ties retain visible arc");
+Check(LegatoRules.CurveRise(5,false)>=9&&LegatoRules.CurveRise(20,false)>=9,"short slurs retain visible arc");
+Check(LegatoRules.CurveRise(100,true)>LegatoRules.CurveRise(5,true)&&LegatoRules.CurveRise(1000,true)<=16,"tie curvature scales within bounds");
+Check(LegatoRules.CurveRise(100,false)>LegatoRules.CurveRise(5,false)&&LegatoRules.CurveRise(1000,false)<=24,"slur curvature scales within bounds");
