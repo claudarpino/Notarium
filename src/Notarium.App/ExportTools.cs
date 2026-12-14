@@ -19,7 +19,7 @@ public partial class MainWindow {
  PaperScale.ScaleX=PaperScale.ScaleY=1;Staff.Background=Brushes.Transparent;Draw();
  Staff.Measure(new Size(Staff.Width,Staff.Height));Staff.Arrange(new Rect(0,0,Staff.Width,Staff.Height));Staff.UpdateLayout();
  double scale=PageLayout.EditorScale(SystemHeight),pageHeight=PageLayout.A4Height/scale,pageWidth=PageLayout.A4Width/scale,gap=PageLayout.EditorGap/scale;
- int per=PageLayout.SystemsPerPage(SystemHeight),count=(systemRows+per-1)/per;
+ int count=editorPageCount;
  var pages=new List<BitmapSource>();
  for(int i=0;i<count;i++){
  var visual=new DrawingVisual();using(var dc=visual.RenderOpen()){
