@@ -204,3 +204,13 @@ var deleteMeasureAudit=new Score{MinimumMeasures=9,ConfirmedSystems=2,SystemMeas
 ScoreEdits.DeleteMeasure(deleteMeasureAudit,4);deleteMeasureAudit.SystemMeasureCounts[0]=4;
 Check(deleteMeasureAudit.Notes.Count==2&&deleteMeasureAudit.Notes[1].Measure==4&&deleteMeasureAudit.MeterAt(4).Numerator==3,"delete measure preserves following notes and meter");
 Check(EngravingLayout.FixedSystems(deleteMeasureAudit,8).Select(a=>a.Length).SequenceEqual(new[]{4,4}),"delete measure preserves other system counts");
+
+var manualBreakAudit=new Score{MinimumMeasures=8,SystemBreaks=new(){2},PageBreaks=new(){5}};
+var breakRows=EngravingLayout.Systems(Enumerable.Repeat(90d,8).ToArray(),700,manualBreakAudit.SystemBreaks.Concat(manualBreakAudit.PageBreaks).ToHashSet());
+Check(breakRows.Select(a=>a.Length).SequenceEqual(new[]{2,3,3}),"manual breaks split adaptive systems");
+ScoreEdits.InsertMeasure(manualBreakAudit,1);
+Check(manualBreakAudit.SystemBreaks.Contains(3)&&manualBreakAudit.PageBreaks.Contains(6),"break markers follow inserted measures");
+ScoreEdits.DeleteMeasure(manualBreakAudit,1);
+Check(manualBreakAudit.SystemBreaks.Contains(2)&&manualBreakAudit.PageBreaks.Contains(5),"break markers follow deleted measures");
+var savedBreakAudit=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(manualBreakAudit))!;
+Check(savedBreakAudit.SystemBreaks.SetEquals(new[]{2})&&savedBreakAudit.PageBreaks.SetEquals(new[]{5}),"manual breaks persist");
