@@ -134,3 +134,10 @@ Check(repeatedXmlAttributes.Descendants("attributes").Count()==1&&repeatedXmlAtt
 var changingMeterXml=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes></measure><measure number='2'><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes></measure></part>");
 bool changingMeterRejected=false;try{MusicXmlAttributes.Normalize(changingMeterXml);}catch(InvalidDataException ex){changingMeterRejected=ex.Message.Contains("compás 2");}
 Check(changingMeterRejected,"actual meter changes reported explicitly");
+
+var advancedChordAudit=new Score{Notes=new(){new(4,4,Chord:new[]{2,4},Measure:0,ChordAccidentals:new(){{2,-1},{4,1}},ImportedStart:32,ImportedTicks:48)}};
+var advancedChordPitches=PitchRules.Resolve(advancedChordAudit,MeasureLayout.Measures(advancedChordAudit));
+Check(advancedChordPitches[0][6]==-1&&advancedChordPitches[0][8]==1,"independent chord accidentals");
+var advancedChordEvent=VoiceTimeline.Build(advancedChordAudit).Single();
+Check(advancedChordEvent.Start==32&&advancedChordEvent.Duration==48,"exact imported timing");
+ScoreValidation.Validate(advancedChordAudit);
