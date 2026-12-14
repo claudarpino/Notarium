@@ -45,5 +45,28 @@ public partial class MainWindow {
  if(!AdaptiveLayout){score.SystemMeasureCounts[row]=displayedSystems[row].Length-1;score.ConfirmedSystems=displayedSystems.Count;}
  selected=-1;multi.Clear();Draw();
  }
- bool OpenBarMenu(Point p){int i=FindBar(p);if(i<0)return false;var menu=new ContextMenu();foreach(string style in new[]{"Simple","Doble","Final","Inicio repetición","Fin repetición","Ambas repeticiones","Discontinua"}){var item=new MenuItem{Header=style};item.Click+=(_,_)=>{Remember();score.BarStyles[i]=style;Draw();};menu.Items.Add(item);}menu.Items.Add(new Separator());foreach(int ending in new[]{0,1,2}){var item=new MenuItem{Header=ending==0?"Quitar casilla":$"Casilla {ending}.ª vez"};item.Click+=(_,_)=>{Remember();if(ending==0)score.Endings.Remove(i);else score.Endings[i]=ending;Draw();};menu.Items.Add(item);}foreach(int passes in new[]{2,3,4}){var item=new MenuItem{Header=$"Repetir {passes} veces"};item.Click+=(_,_)=>{Remember();score.RepeatCounts[i]=passes;Draw();};menu.Items.Add(item);}menu.Items.Add(new Separator());var remove=new MenuItem{Header="Eliminar compás anterior a esta barra"};remove.Click+=(_,_)=>RemoveMeasureFromSystem(i);menu.Items.Add(remove);menu.IsOpen=true;return true;}
+ void ToggleLayoutBreak(int after,bool page){
+ int next=after+1;if(next>=AvailableMeasures)return;
+ var marks=page?score.PageBreaks:score.SystemBreaks;
+ bool remove=marks.Contains(next);
+ Remember();
+ if(remove){marks.Remove(next);Draw();return;}
+ if(!AdaptiveLayout){
+ int row=displayedSystems.FindIndex(a=>a.Contains(after));if(row<0)return;
+ var current=displayedSystems[row];int cut=Array.IndexOf(current,after)+1;
+ if(cut<current.Length){
+ var counts=displayedSystems.Select(a=>a.Length).ToList();
+ counts[row]=cut;counts.Insert(row+1,current.Length-cut);
+ score.SystemMeasureCounts=counts.Select((n,i)=>(n,i)).ToDictionary(v=>v.i,v=>v.n);
+ score.ConfirmedSystems=counts.Count;score.BarOffsets.Clear();
+ }
+ }
+ marks.Add(next);Draw();
+ }
+ bool OpenBarMenu(Point p){int i=FindBar(p);if(i<0)return false;var menu=new ContextMenu();foreach(string style in new[]{"Simple","Doble","Final","Inicio repetición","Fin repetición","Ambas repeticiones","Discontinua"}){var item=new MenuItem{Header=style};item.Click+=(_,_)=>{Remember();score.BarStyles[i]=style;Draw();};menu.Items.Add(item);}menu.Items.Add(new Separator());foreach(int ending in new[]{0,1,2}){var item=new MenuItem{Header=ending==0?"Quitar casilla":$"Casilla {ending}.ª vez"};item.Click+=(_,_)=>{Remember();if(ending==0)score.Endings.Remove(i);else score.Endings[i]=ending;Draw();};menu.Items.Add(item);}foreach(int passes in new[]{2,3,4}){var item=new MenuItem{Header=$"Repetir {passes} veces"};item.Click+=(_,_)=>{Remember();score.RepeatCounts[i]=passes;Draw();};menu.Items.Add(item);}menu.Items.Add(new Separator());foreach(bool page in new[]{false,true}){
+ var marks=page?score.PageBreaks:score.SystemBreaks;
+ var item=new MenuItem{Header=(marks.Contains(i+1)?"Quitar ":"Insertar ")+(page?"salto de página":"salto de línea")+" después de esta barra",IsEnabled=i+1<AvailableMeasures};
+ item.Click+=(_,_)=>ToggleLayoutBreak(i,page);menu.Items.Add(item);
+ }
+ menu.Items.Add(new Separator());var remove=new MenuItem{Header="Eliminar compás anterior a esta barra"};remove.Click+=(_,_)=>RemoveMeasureFromSystem(i);menu.Items.Add(remove);menu.IsOpen=true;return true;}
 }
