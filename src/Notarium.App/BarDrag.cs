@@ -23,9 +23,9 @@ public partial class MainWindow {
  void UpdateBarPreview(Point p){
  if(dragBar<0)return;
  foreach(var v in previewBarElements)Staff.Children.Remove(v);previewBarElements.Clear();
- double start=99+Math.Abs(score.Key)*11,w=(778-start)/3;
+ double start=99+Math.Abs(score.Key)*11,w=(778-start)/PerSystem;
  var left=measureHits.First(z=>z.Index==dragBar);var right=measureHits.First(z=>z.Index==dragBar+1);
- double x=start+(dragBar%3+1)*w+ScoreEdits.BarOffset(dragBar,BarDragX(p),start,778,left.Left,right.Right);
+ double x=start+(dragBar%PerSystem+1)*w+ScoreEdits.BarOffset(dragBar,BarDragX(p),start,778,left.Left,right.Right,PerSystem);
  foreach(var hit in barHits.Where(h=>h.Index==dragBar)){
  int first=Staff.Children.Count;DrawBar(dragBar,x,hit.Top,hit.Top+40);
  for(int i=first;i<Staff.Children.Count;i++){var el=Staff.Children[i];el.Opacity=.85;if(el is System.Windows.Shapes.Shape shape){if(shape.Stroke!=null)shape.Stroke=SelectionInk;if(shape.Fill!=null)shape.Fill=SelectionInk;}previewBarElements.Add(el);}
