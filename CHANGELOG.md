@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 1.1.1 — candidata
+
+- Cabecera editorial con título, subtítulo, letra, música, arreglador, género y fuente; créditos opcionales y exportación coherente a PDF, PNG y MusicXML.
+- Validación funcional comunicada por el usuario: 13/13 pruebas correctas en compilación 305.
+- Instalador Inno Setup en español, accesos directos, registro opcional de archivos, apertura por argumento y desinstalación sin borrado recursivo de partituras.
+- CI comprueba instalación, reinstalación, desinstalación y conservación de un archivo personal de prueba. Pendiente ejecución y validación local.
+- Instalador sin certificado de firma Authenticode; Windows puede mostrar advertencias.
+
 ## 1.1.0 — candidata a distribución
 
 ### Nuevas funciones
