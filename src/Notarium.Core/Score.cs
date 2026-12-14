@@ -34,6 +34,10 @@ public sealed class Score {
  public Dictionary<int,double> BarOffsets {get;set;}=new();
  public Dictionary<int,string> BarStyles {get;set;}=new();
  public int Instrument {get;set;}=0;
+ public Dictionary<int,int> KeyChanges {get;set;}=new();
+ public Dictionary<int,int> TempoChanges {get;set;}=new();
+ public int KeyAt(int measure)=>KeyChanges.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>(int?)v.Value).FirstOrDefault()??Key;
+ public int TempoAt(int measure)=>TempoChanges.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>(int?)v.Value).FirstOrDefault()??Tempo;
  public int Tempo {get;set;}=120;
  public string Clef {get;set;}="Sol";
  public int Numerator {get;set;}=4;
