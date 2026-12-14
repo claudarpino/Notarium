@@ -16,3 +16,7 @@ La validación manual comunicada no equivale a una auditoría exhaustiva de cada
 
 ## Limitaciones conocidas
 Armadura y tempo dinámicos por compás, MusicXML parcial, importaciones complejas sujetas a validación, PDF mediante impresión del sistema, grabado y articulaciones no exhaustivos. Compatibilidad con archivos antiguos respaldada por el formato aditivo y pruebas de núcleo; no se han probado todas las versiones históricas en Windows.
+
+## Regresión final de edición
+- Compilación 288 (b2c8546): exitosa. El usuario confirmó que el arrastre de barras y la creación de pentagramas con compases vacíos quedaron correctos. Las pruebas automáticas incluyen límites de barras y conservación de espacios vacíos.
+- La publicación se realizará mediante el workflow de main, sujeto a compilación, empaquetado y prueba de arranque/cierre. La versión anterior se conserva.
