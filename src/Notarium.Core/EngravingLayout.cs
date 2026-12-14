@@ -5,6 +5,18 @@ public static class EngravingLayout {
  var a=events.ToArray();var columns=a.GroupBy(e=>e.Start).ToArray();
  return Math.Max(90,32+columns.Sum(g=>11.0+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?4:0)+(n.ChordAccidentals?.Count>0?5:0)+(n.Grace?6:0); })));
  }
+ // Conservative ink extents, in the same units as the 10-unit staff-line spacing.
+ public static (int Above,int Below) StaffExtents(IEnumerable<Note> notes){
+ int above=45,below=65;
+ foreach(var n in notes){if(n.Rest)continue;
+ var steps=new[]{n.Step}.Concat((n.Chord??Array.Empty<int>()).Select(o=>n.Step+o));
+ int high=steps.Max(),low=steps.Min();
+ above=Math.Max(above,high*5-40+(n.TupletActual>1?65:42));
+ below=Math.Max(below,40-low*5+42);
+ }
+ return(above,below);
+ }
+ public static int StaffGap((int Above,int Below) upper,(int Above,int Below) lower)=>Math.Max(140,upper.Below+lower.Above+16);
  public static Dictionary<int,int> AccidentalColumns(IEnumerable<int> steps){
  var result=new Dictionary<int,int>();var last=new List<int>();
  foreach(int step in steps.Distinct().OrderByDescending(v=>v)){int c=0;while(c<last.Count&&last[c]-step<6)c++;if(c==last.Count)last.Add(step);else last[c]=step;result[step]=c;}
