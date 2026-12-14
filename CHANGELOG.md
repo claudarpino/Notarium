@@ -12,6 +12,8 @@
 - Instrumento MIDI independiente de la clave.
 
 ### Correcciones
+- Arrastre de barras en distribución fija y automática, con protección del margen final.
+- Creación de nuevas líneas con compases vacíos persistentes y numeración.
 - Conservación de altura al cambiar clave; selector de armaduras compatible con identificadores de claves.
 - Líneas adicionales de notas y vista previa, conservación de compases y cambios al editar.
 - Caché por compás y de alturas durante reproducción.
