@@ -11,6 +11,7 @@ public static class ScoreEdits {
  int count=MeasureLayout.Measures(score).Count;if(at<0||at>count||count>=10001||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
  VoiceTimeline.Pin(score);for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>=at)score.Notes[i]=n with{Measure=n.Measure+1};}
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.ToDictionary(v=>v.Key>=at?v.Key+1:v.Key,v=>v.Value);
+ score.SystemBreaks=score.SystemBreaks.Select(v=>v>=at?v+1:v).ToHashSet();score.PageBreaks=score.PageBreaks.Select(v=>v>=at?v+1:v).ToHashSet();
  score.MeterChanges=Shift(score.MeterChanges);score.ImportedMeasureCapacities=Shift(score.ImportedMeasureCapacities);score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
  // Offsets are system-relative; recalculate layout after measure insertion.
  score.BarOffsets.Clear();score.MinimumMeasures=count+1;
@@ -29,6 +30,7 @@ public static class ScoreEdits {
  var following=score.MeterAt(at+1);
  score.MeterChanges=Shift(score.MeterChanges);
  if(at<count-1&&score.MeterAt(at)!=following)score.MeterChanges[at]=following;
+ score.SystemBreaks=score.SystemBreaks.Select(v=>v>at?v-1:v).Where(v=>v>0&&v<count-1).ToHashSet();score.PageBreaks=score.PageBreaks.Select(v=>v>at?v-1:v).Where(v=>v>0&&v<count-1).ToHashSet();
  score.ImportedMeasureCapacities=Shift(score.ImportedMeasureCapacities);score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
  score.BarOffsets.Clear();score.MinimumMeasures=count-1;
  }
