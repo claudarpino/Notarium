@@ -231,3 +231,11 @@ foreach(var d in clefCatalogAudit){
  Check(PitchRules.Midi(d.Id,step,0)==PitchRules.Midi(other.Id,moved,0),"clef change preserves sounding pitch "+d.Id+" to "+other.Id);
  }
 }
+
+var lineClefAudit=new Score{MinimumMeasures=12,Notes=new(){new Note(4,Measure:0),new Note(4,Measure:4),new Note(4,Measure:8)}};
+var beforeLineClef=lineClefAudit.Notes.Select(n=>PitchRules.Midi(lineClefAudit.ClefOf(n),n.Step,0)).ToArray();
+ScoreEdits.ChangeClef(lineClefAudit,0,4,"Fa",8);
+Check(lineClefAudit.ClefAt(0,0)=="Sol"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineClefAudit.ClefAt(0,8)=="Sol","only selected system changes clef");
+Check(lineClefAudit.Notes.Select(n=>PitchRules.Midi(lineClefAudit.ClefOf(n),n.Step,0)).SequenceEqual(beforeLineClef),"bounded clef change preserves sounding pitch");
+ScoreEdits.ChangeClef(lineClefAudit,0,0,"Do",4);
+Check(lineClefAudit.ClefAt(0,0)=="Do"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineClefAudit.ClefAt(0,8)=="Sol","first system clef change preserves later systems");
