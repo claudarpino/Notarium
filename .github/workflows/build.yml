@@ -10,10 +10,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - run: ./scripts/New-NotariumIcon.ps1
       - run: dotnet run --project tests/Notarium.RhythmChecks -c Release
       - run: dotnet build src/Notarium.App -c Release
       - run: dotnet publish src/Notarium.App -c Release -r win-x64 --self-contained true -o publish
-      - run: Copy-Item installer/*.ps1 publish/
+      - run: Copy-Item installer/*.ps1,installer/Notarium.ico publish/
       - name: Verify packaged executable
         shell: pwsh
         run: |
@@ -22,10 +23,28 @@ jobs:
           if (!(Test-Path publish/Uninstall-Notarium.ps1)) { throw 'Missing uninstaller' }
           Get-FileHash publish/Notarium.App.exe -Algorithm SHA256 | Format-List | Out-File publish/SHA256.txt
           ./scripts/New-PackageManifest.ps1 publish
+      - name: Compile Windows setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --version=6.4.3 -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc installer/Notarium.iss
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path setup/Notarium-1.1.1-Setup-win-x64.exe)) { throw 'Setup compilation failed' }
+      - name: Smoke test installation and removal
+        shell: pwsh
+        run: ./scripts/Test-NotariumSetup.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Notarium-1.1.1-win-x64
           path: publish/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notarium-1.1.1-Setup-win-x64
+          path: setup/Notarium-1.1.1-Setup-win-x64.exe
 
   release:
     if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Notarium 1.1.1'
@@ -38,6 +57,10 @@ jobs:
         with:
           name: Notarium-1.1.1-win-x64
           path: package
+      - uses: actions/download-artifact@v4
+        with:
+          name: Notarium-1.1.1-Setup-win-x64
+          path: setup
       - name: Validate and publish the Windows release
         shell: pwsh
         env:
@@ -58,4 +81,7 @@ jobs:
           if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0) { throw 'Editor failed to close' }
           Compress-Archive -Path package/* -DestinationPath Notarium-1.1.1-win-x64.zip
           $digest = (Get-FileHash Notarium-1.1.1-win-x64.zip).Hash
-          gh release create v1.1.1 Notarium-1.1.1-win-x64.zip --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Notarium 1.1.1 para Windows' --notes "Editor de partituras offline para Windows x64. Extraé el ZIP y abrí Notarium.App.exe. El instalador por usuario es opcional. Informe de auditoría en docs/AUDITORIA-1.1.0.md. SHA-256 del ZIP: $digest"
+          $setup = 'setup/Notarium-1.1.1-Setup-win-x64.exe'
+          $setupDigest = (Get-FileHash $setup).Hash
+          gh release create v1.1.1 Notarium-1.1.1-win-x64.zip $setup --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Notarium 1.1.1 para Windows' --notes "Editor de partituras offline para Windows x64. Descargá Setup.exe para instalar o el ZIP para ejecutar sin instalar. Cabecera editorial e instalador en español. SHA-256 ZIP: $digest. SHA-256 Setup: $setupDigest"
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
