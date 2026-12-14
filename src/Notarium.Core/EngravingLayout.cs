@@ -37,9 +37,9 @@ public static class EngravingLayout {
  }
  return result;
  }
- public static List<int[]> Systems(IReadOnlyList<double> demands,double width){
+ public static List<int[]> Systems(IReadOnlyList<double> demands,double width,ISet<int>? breaks=null){
  var result=new List<int[]>();var row=new List<int>();double used=0;
- for(int i=0;i<demands.Count;i++){double demand=Math.Min(width,Math.Max(90,demands[i]));if(row.Count>0&&(used+demand>width||row.Count==4)){result.Add(row.ToArray());row.Clear();used=0;}row.Add(i);used+=demand;}
+ for(int i=0;i<demands.Count;i++){double demand=Math.Min(width,Math.Max(90,demands[i]));if(row.Count>0&&(used+demand>width||row.Count==4||breaks?.Contains(i)==true)){result.Add(row.ToArray());row.Clear();used=0;}row.Add(i);used+=demand;}
  if(row.Count>0)result.Add(row.ToArray());return result;
  }
  public static double[] Boundaries(IReadOnlyList<double> demands,double left,double right){
