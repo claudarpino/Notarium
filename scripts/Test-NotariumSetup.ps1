@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:RUNNER_TEMP 'Notarium-Setup-Audit'
-$setup = (Resolve-Path 'setup/Notarium-1.1.1-Setup-win-x64.exe').Path
+$setup = (Resolve-Path 'setup/Calderon-Studio-1.1.1-Setup-win-x64.exe').Path
 $p = Start-Process $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=""$target""",'/TASKS=associate') -Wait -PassThru
 if ($p.ExitCode -ne 0) { throw "Setup exited $($p.ExitCode)" }
 $app = Join-Path $target 'Notarium.App.exe'
