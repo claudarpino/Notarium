@@ -18,14 +18,16 @@ public partial class MainWindow {
  linkMode=0;linkStart=-1;selected=i;Draw();
  }
  void DrawLegatoCurves(){
- var lookup=hits.ToDictionary(h=>h.Index);var timeline=VoiceTimeline.Build(score);
- void Curve(double x,double y,double xx,double yy,bool tie){if(xx<=x)return;double sign=tie?1:-1;var figure=new PathFigure{StartPoint=new Point(x,y+sign*8)};figure.Segments.Add(new QuadraticBezierSegment(new Point((x+xx)/2,(tie?Math.Max(y,yy):Math.Min(y,yy))+sign*(tie?22:30)),new Point(xx,yy+sign*8),true));var geometry=new PathGeometry();geometry.Figures.Add(figure);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geometry,Stroke=ScoreInk,StrokeThickness=1.4,IsHitTestVisible=false});}
+ var lookup=hits.ToDictionary(h=>h.Index);var timeline=VoiceTimeline.Build(score);var staffSystems=measureHits.GroupBy(m=>m.Staff).ToDictionary(g=>g.Key,g=>g.GroupBy(m=>m.Top).OrderBy(row=>row.Key).Select(row=>row.OrderBy(m=>m.Left).ToArray()).ToArray());var systemIndices=new Dictionary<(int Staff,int Measure),int>();foreach(var staff in staffSystems)for(int row=0;row<staff.Value.Length;row++)foreach(var m in staff.Value[row])systemIndices[(staff.Key,m.Index)]=row;
+ void Curve(double x,double y,double xx,double yy,bool tie){if(xx<=x)return;double sign=tie?1:-1;double arch=Math.Clamp((xx-x)*0.18,8,tie?22:30);var figure=new PathFigure{StartPoint=new Point(x,y+sign*8)};figure.Segments.Add(new QuadraticBezierSegment(new Point((x+xx)/2,(tie?Math.Max(y,yy):Math.Min(y,yy))+sign*arch),new Point(xx,yy+sign*8),true));var geometry=new PathGeometry();geometry.Figures.Add(figure);Staff.Children.Add(new System.Windows.Shapes.Path{Data=geometry,Stroke=ScoreInk,StrokeThickness=1.4,IsHitTestVisible=false});}
  void Span(VoiceEvent a,VoiceEvent b,bool tie){
  if(!lookup.TryGetValue(a.Index,out var h)||!lookup.TryGetValue(b.Index,out var k))return;
- if(a.Measure/3==b.Measure/3){Curve(h.X,h.Y,k.X,k.Y,tie);return;}
- Curve(h.X,h.Y,778,h.Y,tie);
- for(int row=a.Measure/3+1;row<b.Measure/3;row++){var m=measureHits.FirstOrDefault(v=>v.Index==row*3&&v.Staff==a.Staff);if(m.Right>m.Left)Curve(m.Left,m.Top+20,778,m.Top+20,tie);}
- var end=measureHits.First(v=>v.Index==b.Measure/3*3&&v.Staff==b.Staff);Curve(end.Left,k.Y,k.X,k.Y,tie);
+ if(!systemIndices.TryGetValue((a.Staff,a.Measure),out int first)||!systemIndices.TryGetValue((b.Staff,b.Measure),out int last))return;
+ var rows=staffSystems[a.Staff];
+ if(first==last){Curve(h.X+3,h.Y,k.X-3,k.Y,tie);return;}
+ Curve(h.X+3,h.Y,rows[first][^1].Right-4,h.Y,tie);
+ for(int row=first+1;row<last;row++){var m=rows[row];Curve(m[0].Left+4,m[0].Top+20,m[^1].Right-4,m[0].Top+20,tie);}
+ Curve(rows[last][0].Left+4,k.Y,k.X-3,k.Y,tie);
  }
  foreach(var group in timeline.GroupBy(e=>(e.Staff,e.Voice))){var lane=group.ToArray();for(int j=0;j+1<lane.Length;j++){
  var n=score.Notes[lane[j].Index];if(n.Tie&&LegatoRules.CanTie(score,lane[j],lane[j+1],Pitches(n),Pitches(score.Notes[lane[j+1].Index])))Span(lane[j],lane[j+1],true);
