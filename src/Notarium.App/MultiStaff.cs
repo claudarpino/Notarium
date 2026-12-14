@@ -39,18 +39,19 @@ public partial class MainWindow {
  void ApplyStaffClef(object sender,RoutedEventArgs e){
  if(Clef.SelectedItem is ComboBoxItem item&&item.Tag is string chosen)ChangeWrittenClef(activeStaff,0,chosen);
  }
- void ChangeWrittenClef(int staff,int from,string chosen){
- if(!ScoreEdits.CanChangeClef(score,staff,from,chosen)){MessageBox.Show("La nueva clave dejaría notas fuera del rango.");return;}
- Remember();ScoreEdits.ChangeClef(score,staff,from,chosen);activeStaff=staff;StaffSelector.SelectedIndex=staff;SyncClefSelector();Draw();
- Status.Text=from==0?"Clave actualizada en todo el pentagrama.":$"Clave actualizada desde el compás {from+1}.";
+ void ChangeWrittenClef(int staff,int from,string chosen,int until=10001){
+ if(!ScoreEdits.CanChangeClef(score,staff,from,chosen,until)){MessageBox.Show("La nueva clave dejaría notas fuera del rango.");return;}
+ Remember();ScoreEdits.ChangeClef(score,staff,from,chosen,until);activeStaff=staff;StaffSelector.SelectedIndex=staff;SyncClefSelector();Draw();
+ Status.Text=until<10001?$"Clave actualizada solo en los compases {from+1} a {until}.":from==0?"Clave actualizada en todo el pentagrama.":$"Clave actualizada desde el compás {from+1}.";
  }
  bool OpenClefMenu(System.Windows.Point p){
  var hit=measureHits.Where(m=>StaffKind(m.Staff)=="Standard"&&p.Y>=m.Top-25&&p.Y<=m.Top+65&&((p.X>=m.Left&&p.X<=m.Left+22)||(p.X>=20&&p.X<m.Left&&displayedSystems.Any(a=>a[0]==m.Index)))).OrderBy(m=>Math.Abs(p.Y-m.Top-20)).FirstOrDefault();
  if(hit.Right<=hit.Left)return false;
  var menu=new ContextMenu();
- foreach(bool entire in new[]{true,false}){
- var group=new MenuItem{Header=entire?"Cambiar clave de todo el pentagrama":"Cambiar clave desde este compás"};
- foreach(var d in ClefRules.All){var item=new MenuItem{Header=d.Name};item.Click+=(_,_)=>ChangeWrittenClef(hit.Staff,entire?0:hit.Index,d.Id);group.Items.Add(item);}
+ var row=displayedSystems.First(a=>a.Contains(hit.Index));
+ foreach(int scope in new[]{0,1,2}){
+ var group=new MenuItem{Header=scope==0?"Cambiar clave solo de esta línea":scope==1?"Cambiar clave desde este compás":"Cambiar clave de todo el instrumento"};
+ foreach(var d in ClefRules.All){var item=new MenuItem{Header=d.Name};item.Click+=(_,_)=>ChangeWrittenClef(hit.Staff,scope==0?row[0]:scope==1?hit.Index:0,d.Id,scope==0?row[^1]+1:10001);group.Items.Add(item);}
  menu.Items.Add(group);
  }
  menu.IsOpen=true;return true;
