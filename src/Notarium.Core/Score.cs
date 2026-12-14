@@ -20,6 +20,10 @@ public sealed class Score {
  public Dictionary<int,int> Endings {get;set;}=new();
  public Dictionary<int,int> RepeatCounts {get;set;}=new();
  public string Composer {get;set;}="";
+ public string Lyricist {get;set;}="";
+ public string Arranger {get;set;}="";
+ public string Genre {get;set;}="";
+ public string Source {get;set;}="";
  public string Subtitle {get;set;}="";
  public decimal PickupTicks {get;set;}
  public bool AutoBeam {get;set;}=true;
