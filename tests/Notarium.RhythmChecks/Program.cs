@@ -29,18 +29,25 @@ using (var first = new RecoveryStore(recoveryDirectory))
 using (var second = new RecoveryStore(recoveryDirectory))
 {
     first.PrepareWrite();
-    File.WriteAllText(first.SnapshotPath, "first");
+    string firstJson=System.Text.Json.JsonSerializer.Serialize(new Score{Title="first"});
+    File.WriteAllText(first.SnapshotPath, firstJson);
     second.Clear();
     Check(File.Exists(first.SnapshotPath) && second.ReadLatest() == null, "live session recovery isolated");
     second.PrepareWrite();
     File.WriteAllText(second.SnapshotPath, "second");
     second.Clear();
     first.Dispose(); // Simulate loss of the process lock after an unexpected exit.
-    Check(second.ReadLatest() == "first", "abandoned recovery survives another session closing");
+    Check(second.ReadLatest() == firstJson, "abandoned recovery survives another session closing");
     File.Delete(first.SnapshotPath);
     string legacyPath = Path.Combine(recoveryDirectory, "recovery.notarium");
-    File.WriteAllText(legacyPath, "legacy");
-    Check(second.ReadLatest() == "legacy", "legacy recovery readable");
+    string legacyJson=System.Text.Json.JsonSerializer.Serialize(new Score{Title="legacy"});
+    File.WriteAllText(legacyPath, legacyJson);
+    Check(second.ReadLatest() == legacyJson, "legacy recovery readable");
+    string damaged=Path.Combine(recoveryDirectory,"recovery-"+Guid.NewGuid().ToString("N")+".notarium");
+    File.WriteAllText(damaged,"{broken");File.SetLastWriteTimeUtc(damaged,DateTime.UtcNow.AddMinutes(1));
+    Check(second.ReadLatest()==legacyJson,"corrupt latest recovery falls back to valid snapshot");
+    File.WriteAllText(damaged,System.Text.Json.JsonSerializer.Serialize(new Score{Tempo=0}));File.SetLastWriteTimeUtc(damaged,DateTime.UtcNow.AddMinutes(1));
+    Check(second.ReadLatest()==legacyJson,"invalid score recovery falls back");File.Delete(damaged);
     File.Delete(legacyPath);
 }
 Directory.Delete(recoveryDirectory);
