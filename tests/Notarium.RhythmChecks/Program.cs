@@ -192,3 +192,10 @@ var adaptiveAuditRows=EngravingLayout.Systems(new[]{100d,200d,500d,100d},600);
 Check(adaptiveAuditRows.SelectMany(a=>a).SequenceEqual(Enumerable.Range(0,4)),"adaptive systems preserve measure sequence");
 var adaptiveAuditBounds=EngravingLayout.Boundaries(new[]{100d,300d},100,700);
 Check(adaptiveAuditBounds.SequenceEqual(new[]{100d,250d,700d}),"weighted measure widths");
+
+var independentSystemsAudit=new Score{ConfirmedSystems=2,MinimumMeasures=8};
+Check(EngravingLayout.FixedSystems(independentSystemsAudit,8).Select(a=>a.Length).SequenceEqual(new[]{4,4}),"default four measures per system");
+ScoreEdits.InsertMeasure(independentSystemsAudit,4);independentSystemsAudit.SystemMeasureCounts[0]=5;independentSystemsAudit.ConfirmedSystems=2;
+Check(EngravingLayout.FixedSystems(independentSystemsAudit,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"one system expands independently");
+var independentSystemsSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(independentSystemsAudit))!;
+Check(EngravingLayout.FixedSystems(independentSystemsSaved,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"individual system widths persist");
