@@ -127,3 +127,10 @@ try{
  bool rejectedMxl=false;try{MusicXmlPackage.Load(mxlAuditPath);}catch(InvalidDataException){rejectedMxl=true;}
  Check(rejectedMxl,"reject invalid MXL container");
 }finally{File.Delete(mxlAuditPath);}
+
+var repeatedXmlAttributes=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><divisions>4</divisions><key><fifths>0</fifths></key><clef><sign>G</sign><line>2</line></clef></attributes><note><duration>4</duration></note></measure><measure number='2'><attributes><divisions>8</divisions><key><fifths>0</fifths></key><clef><sign>G</sign><line>2</line></clef></attributes><note><duration>8</duration></note></measure></part>");
+MusicXmlAttributes.Normalize(repeatedXmlAttributes);
+Check(repeatedXmlAttributes.Descendants("attributes").Count()==1&&repeatedXmlAttributes.Descendants("duration").All(e=>(int)e==322560),"redundant attributes and duration units normalized");
+var changingMeterXml=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes></measure><measure number='2'><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes></measure></part>");
+bool changingMeterRejected=false;try{MusicXmlAttributes.Normalize(changingMeterXml);}catch(InvalidDataException ex){changingMeterRejected=ex.Message.Contains("compás 2");}
+Check(changingMeterRejected,"actual meter changes reported explicitly");
