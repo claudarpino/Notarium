@@ -107,10 +107,10 @@ foreach(int count in new[]{100,500,1000,5000,10000}){
  var large=new Score{Title="Stress "+count};
  for(int i=0;i<count;i++)large.Notes.Add(new Note(2+i%9,8,Measure:i/8));
  var timer=System.Diagnostics.Stopwatch.StartNew();long initialMemory=GC.GetTotalAllocatedBytes(true);
- ScoreValidation.Validate(large);var timeline=VoiceTimeline.Build(large);var measures=MeasureLayout.Measures(large);var pitchMap=PitchRules.Resolve(large,measures);var offsets=EngravingLayout.HeadOffsets(large,timeline);
- var events=LegatoRules.Schedule(large,Enumerable.Range(0,measures.Count),i=>new[]{60+large.Notes[i].Step});
+ ScoreValidation.Validate(large);var timeline=VoiceTimeline.Build(large);var measures=MeasureLayout.Measures(large);var pitchMap=PitchRules.Resolve(large,measures);var stressOffsets=EngravingLayout.HeadOffsets(large,timeline);
+ var stressEvents=LegatoRules.Schedule(large,Enumerable.Range(0,measures.Count),i=>new[]{60+large.Notes[i].Step});
  string json=System.Text.Json.JsonSerializer.Serialize(large);var restored=System.Text.Json.JsonSerializer.Deserialize<Score>(json)!;ScoreValidation.Validate(restored);
- Check(timeline.Count==count&&pitchMap.Count==count&&offsets.Count==count&&events.Count==2*count&&restored.Notes.Count==count,"stress integrity "+count);
- Check(events.Zip(events.Skip(1),(a,b)=>a.Time<=b.Time).All(x=>x),"stress chronological MIDI "+count);
+ Check(timeline.Count==count&&pitchMap.Count==count&&stressOffsets.Count==count&&stressEvents.Count==2*count&&restored.Notes.Count==count,"stress integrity "+count);
+ Check(stressEvents.Zip(stressEvents.Skip(1),(a,b)=>a.Time<=b.Time).All(x=>x),"stress chronological MIDI "+count);
  Console.WriteLine($"STRESS notes={count} measures={measures.Count} elapsed_ms={timer.Elapsed.TotalMilliseconds:F1} allocated_bytes={GC.GetTotalAllocatedBytes(true)-initialMemory}");
 }
