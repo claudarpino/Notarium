@@ -1,5 +1,9 @@
 # Notarium
 
+## Versión 1.1.0 — preparación de distribución
+
+Editor de partituras offline para Windows x64. Nuevas funciones: distribución adaptable y compases independientes por sistema, saltos de sistema y página, 18 claves con cambios por compás o línea, armaduras y tempos dinámicos, metrónomo y reproducción con mapa de tempos, importación MXL y MusicXML ampliada. Consultá [CHANGELOG](CHANGELOG.md) y el [informe de auditoría](docs/AUDITORIA-1.1.0.md). La publicación definitiva está condicionada a las pruebas de compilación y arranque. La versión 1.0.0 permanece disponible como respaldo.
+
 ## Versión 1.0.0 para Windows x64
 
 [Descargar el paquete para Windows](https://github.com/claudarpino/Notarium/releases/tag/v1.0.0). Extraé el ZIP y ejecutá `Notarium.App.exe`. El instalador por usuario es opcional. Esta versión conserva el formato de las partituras anteriores e incorpora recuperación por sesión, desinstalación por manifiesto y preservación de las voces y alteraciones en MusicXML. Consultá el [informe de pruebas y limitaciones](docs/AUDITORIA-WINDOWS-2026-12-11.md).
