@@ -59,11 +59,12 @@ public partial class MainWindow : Window {
  for(int k=-2;k>=n.Step;k-=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
  for(int k=10;k<=n.Step;k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
  if(n.Accidental!=0)Label(PitchRules.Symbol(n.Accidental),x-19,y-13,18,ink);
- var head=new Ellipse{Width=n.Duration==1?15:12,Height=8,Stroke=ink,StrokeThickness=1.5,Fill=n.Duration<=2?ScorePaper:ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-head.Width/2);Canvas.SetTop(head,y-4);Staff.Children.Add(head);
+ var head=new Ellipse{Width=n.Grace?8:n.Duration==1?15:12,Height=n.Grace?5:8,Stroke=ink,StrokeThickness=1.5,Fill=n.Duration<=2?ScorePaper:ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-head.Width/2);Canvas.SetTop(head,y-head.Height/2);Staff.Children.Add(head);
  foreach(int offset in n.Chord??Array.Empty<int>()){double cy=y-offset*5;if(n.ChordAccidentals!=null&&n.ChordAccidentals.TryGetValue(offset,out int ca))Label(PitchRules.Symbol(ca==0?2:ca==2?3:ca),x-20,cy-13,18,ink);var ch=new Ellipse{Width=12,Height=8,Stroke=ink,StrokeThickness=1.5,Fill=n.Duration<=2?ScorePaper:ink,IsHitTestVisible=false};Canvas.SetLeft(ch,x-6);Canvas.SetTop(ch,cy-4);Staff.Children.Add(ch);int st=n.Step+offset;for(int k=-2;k>=st;k-=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);for(int k=10;k<=st;k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);}
  if(n.Duration!=1&&!beamMembers.Contains(i)){bool up=StemUp(n);double sx=x+(up?5:-5),end=y+(up?-32:32);Line(sx,y,sx,end,ink,1.3);for(int flag=0,d=n.Duration;d>=8;d/=2,flag++)Line(sx,end+(up?flag*6:-flag*6),sx+10,end+(up?flag*6+10:-flag*6-10),ink,1.4);}
  }
  DrawAnnotations(n,x,y,top,ink);if(n.Dotted||n.DoubleDotted)Rect(x+9,y-1.5,3,3,ink);if(n.DoubleDotted)Rect(x+15,y-1.5,3,3,ink);if(n.Dynamic!="mf")Label(n.Dynamic,x-5,top+45,13,ink);if(n.Articulation=="Staccato")Rect(x-1,y+10,3,3,ink);else if(n.Articulation=="Tenuto")Line(x-5,y+11,x+5,y+11,ink);else if(n.Articulation=="Acento")Label(">",x-5,y+5,14,ink);
+ if(n.Grace&&!n.Rest){Line(x-5,y-12,x+10,y-24,ink,1.2);}
  if(!printingVoices&&i==dragIndex)for(int v=firstVisual;v<Staff.Children.Count;v++)Staff.Children[v].Opacity=.3;
  }
  }
