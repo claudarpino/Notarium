@@ -1,6 +1,8 @@
 # Historial de cambios
 
-## 1.1.1 — candidata
+## 1.1.1 — candidata (Calderón Studio)
+
+- Nueva identidad comercial, símbolo de calderón e iconos multirresolución. Se conservan los nombres técnicos, extensión .notarium, ruta de instalación y AppId para compatibilidad.
 
 - Cabecera editorial con título, subtítulo, letra, música, arreglador, género y fuente; créditos opcionales y exportación coherente a PDF, PNG y MusicXML.
 - Validación funcional comunicada por el usuario: 13/13 pruebas correctas en compilación 305.
