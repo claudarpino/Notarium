@@ -10,7 +10,9 @@ public sealed class Score {
  public List<StaffPart> Staves {get;set;}=new();
  public bool GrandStaff {get;set;}
  public string ClefAt(int staff)=>staff>=0&&staff<Staves.Count?Staves[staff].Clef:Clef;
- public string ClefOf(Note n)=>n.LocalClef??ClefAt(n.StaffIndex);
+ public Dictionary<int,Dictionary<int,string>> ClefChanges {get;set;}=new();
+ public string ClefAt(int staff,int measure)=>ClefChanges.TryGetValue(staff,out var changes)?changes.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>v.Value).FirstOrDefault()??ClefAt(staff):ClefAt(staff);
+ public string ClefOf(Note n)=>n.LocalClef??ClefAt(n.StaffIndex,n.Measure??0);
  public int StaffCount=>Math.Max(1,Staves.Count);
  public string Title {get;set;}="Nueva partitura";
  public int[] VoicePrograms {get;set;}=new[]{-1,-1,-1,-1};
