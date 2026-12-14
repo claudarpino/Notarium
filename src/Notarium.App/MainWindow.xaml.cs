@@ -25,8 +25,10 @@ public partial class MainWindow : Window {
  void Rect(double x,double y,double w,double h,Brush b){var rect=new Rectangle{Width=w,Height=h,Fill=b,IsHitTestVisible=false};Canvas.SetLeft(rect,x);Canvas.SetTop(rect,y);Staff.Children.Add(rect);}
  // Measures are sequential; an overlong event starts the next measure and is flagged if it cannot fit.
  List<List<int>> Measures()=>MeasureLayout.Measures(score);
+ bool AdaptiveLayout=>score.Notes.Any(n=>n.ImportedStart.HasValue);
+ readonly HashSet<int> adaptiveFinalBars=new();
  void Draw(){
- Staff.Children.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);int rows=Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
+ Staff.Children.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+Math.Abs(score.Key)*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart):new List<int[]>();adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=adaptive?Math.Max(1,systems.Count):Math.Max(Math.Max(1,score.ConfirmedSystems),(measures.Count+2)/3); systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
  for(int staff=0;staff<score.StaffCount;staff++){
@@ -39,14 +41,15 @@ public partial class MainWindow : Window {
  double meterX=65+Math.Abs(score.Key)*11;
  Label(score.Numerator.ToString(),meterX,top-3,20);Label(score.Denominator.ToString(),meterX,top+17,20);
  double start=meterX+34,w=(778-start)/3;
- for(int col=0;col<3;col++){
- int mi=row*3+col;double left=col==0?start:BarX(mi-1,start,w);double right=BarX(mi,start,w);double width=right-left;DrawTrackedBar(mi,right,top,bottom);DrawEnding(mi,left,right,top);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top,staff));
+ var rowMeasures=adaptive?systems[row]:Enumerable.Range(row*3,3).ToArray();var boundaries=adaptive?EngravingLayout.Boundaries(rowMeasures.Select(m=>demands[m]).ToArray(),start,778):Array.Empty<double>();
+ for(int col=0;col<rowMeasures.Length;col++){
+ int mi=rowMeasures[col];double left=adaptive?boundaries[col]:col==0?start:BarX(mi-1,start,w);double right=adaptive?boundaries[col+1]:BarX(mi,start,w);double width=right-left;DrawTrackedBar(mi,right,top,bottom);DrawEnding(mi,left,right,top);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top,staff));
  if(mi>=measures.Count)continue;
- var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Sum(i=>score.Notes[i].Ticks)).DefaultIfEmpty(0).Max();
+ var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Max(i=>engravingEvents[i].Start+engravingEvents[i].Duration)).DefaultIfEmpty(0).Max();
  if(sum<score.CapacityAt(mi)-0.00000001m && ids.Count>0)incomplete++;if(sum>score.CapacityAt(mi)+0.00000001m)overflow++;
  if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,ScoreMuted);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,ScoreMuted);
- if(!printingVoices&&sum>score.CapacityAt(mi))Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
- else if(!printingVoices&&sum<score.CapacityAt(mi) && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
+ if(!printingVoices&&sum>score.CapacityAt(mi)+MeasureLayout.Epsilon)Label("Exceso",left+20,top+55,11,Brushes.Firebrick);
+ else if(!printingVoices&&!adaptive&&sum<score.CapacityAt(mi)-MeasureLayout.Epsilon && ids.Count>0)Label("Incompleto",left+20,top+55,11,Brushes.DarkOrange);
  var positions=VoicePositions(ids,mi,left,right);
  for(int j=0;j<ids.Count;j++){
  int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(drawingPolyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
@@ -78,7 +81,7 @@ public partial class MainWindow : Window {
  Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true,Voice:activeVoice,StaffIndex:activeStaff,TabString:activeString,Fret:activeFret,DrumPitch:activeDrum);
  void Insert(int step){var n=Make(step);int m=VoiceTimeline.NextMeasure(score,activeVoice,n.Ticks,activeStaff);if(m>=systemRows*3||!VoiceTimeline.Fits(score,m,activeVoice,n.Ticks,activeStaff)){Status.Text="Confirmá y agregá otro pentagrama o revisá la duración.";return;}Remember();VoiceTimeline.Pin(score);score.Notes.Add(n with{Measure=m});selected=score.Notes.Count-1;Draw();}
  void InsertAtEnd(object s,RoutedEventArgs e)=>Insert(4);
- void StaffDown(object s,MouseButtonEventArgs e){CloseRadial();var p=e.GetPosition(Staff);if(linkMode!=0){PickLink(p);return;}if(insertMeasurePick){PlaceNewMeasure(p);return;}if(barPick){PlaceManualBar(p);return;}if(!tupletPick&&!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)&&selected>=0&&selected<score.Notes.Count&&hits.Any(h=>h.Index==selected&&(p-new Point(h.X,h.Y)).Length<=22)){multi.Clear();dragIndex=selected;dragStart=p;Staff.CaptureMouse();Draw();return;}var bar=FindBar(p);if(bar>=0){if(bar%3==2){Status.Text="La barra final del sistema es fija.";return;}BeginBarDrag(bar,p);return;}if(tupletPick){PickTuplet(p);return;}if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){ToggleMulti(p);return;}multi.Clear();if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=(p-new Point(h.X,h.Y)).Length;if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();return;}InsertAtPoint(p);}
+ void StaffDown(object s,MouseButtonEventArgs e){CloseRadial();var p=e.GetPosition(Staff);if(linkMode!=0){PickLink(p);return;}if(insertMeasurePick){PlaceNewMeasure(p);return;}if(barPick){PlaceManualBar(p);return;}if(!tupletPick&&!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)&&selected>=0&&selected<score.Notes.Count&&hits.Any(h=>h.Index==selected&&(p-new Point(h.X,h.Y)).Length<=22)){multi.Clear();dragIndex=selected;dragStart=p;Staff.CaptureMouse();Draw();return;}var bar=FindBar(p);if(bar>=0){if(AdaptiveLayout){Status.Text="Distribución automática: barras de sistema protegidas.";return;}if(bar%3==2){Status.Text="La barra final del sistema es fija.";return;}BeginBarDrag(bar,p);return;}if(tupletPick){PickTuplet(p);return;}if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){ToggleMulti(p);return;}multi.Clear();if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=(p-new Point(h.X,h.Y)).Length;if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();return;}InsertAtPoint(p);}
  void StaffUp(object s,MouseButtonEventArgs e){if(dragBar>=0){int b=dragBar;dragBar=-1;if(Math.Abs(e.GetPosition(Staff).X-dragStart.X)>3)CommitBar(b,BarDragX(e.GetPosition(Staff)));Staff.ReleaseMouseCapture();Draw();return;}int index=dragIndex;dragIndex=-1;if(index>=0&&index<score.Notes.Count&&(e.GetPosition(Staff)-dragStart).Length>3){MoveAtPoint(index,e.GetPosition(Staff),dragStart);}Staff.ReleaseMouseCapture();Draw();}
  void LostCapture(object s,MouseEventArgs e){bool redraw=dragIndex>=0||dragBar>=0;dragIndex=-1;dragBar=-1;ClearDragPreview();ClearBarPreview();if(redraw)Draw();}
  void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
