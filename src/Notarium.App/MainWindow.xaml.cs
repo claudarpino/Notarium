@@ -19,7 +19,7 @@ public partial class MainWindow : Window {
  void Remember(){StopPlayback();PushUndo();redo.Clear();dirty=true;}
  void PushUndo(){undo.Push(Snapshot());long chars=0;var keep=undo.Take(100).TakeWhile((v,i)=>{chars+=v.Length;return i==0||chars<=16000000;}).ToArray();if(keep.Length<undo.Count){undo.Clear();foreach(var v in keep.Reverse())undo.Push(v);}}
  void Restore(string state){ResetEditState();StopPlayback();score=JsonSerializer.Deserialize<Score>(state)!;selected=-1;dirty=true;Sync();Draw();}
- void Sync(){sync=true;SyncStaves();ScoreTitle.Text=score.Title;ComposerBox.Text=score.Composer;SubtitleBox.Text=score.Subtitle;MetadataLine.Text=MetadataText();Clef.SelectedIndex=score.ClefAt(activeStaff)=="Fa"?1:score.ClefAt(activeStaff)=="Do"?2:0;Meter.Text=score.Numerator+"/"+score.Denominator;KeySignature.Text=score.Key.ToString();RefreshKeyCaption();Tempo.Text=score.Tempo.ToString();SyncStaffInstrument();SyncMeasureLayout();BeamOption.IsChecked=score.AutoBeam;BeatGroups.Text=score.BeatGrouping;PickupBox.Text=(score.PickupTicks/64m).ToString(System.Globalization.CultureInfo.CurrentCulture);sync=false;}
+ void Sync(){sync=true;SyncStaves();ScoreTitle.Text=score.Title;ComposerBox.Text=score.Composer;SubtitleBox.Text=score.Subtitle;MetadataLine.Text=MetadataText();SyncClefSelector();Meter.Text=score.Numerator+"/"+score.Denominator;KeySignature.Text=score.Key.ToString();RefreshKeyCaption();Tempo.Text=score.Tempo.ToString();SyncStaffInstrument();SyncMeasureLayout();BeamOption.IsChecked=score.AutoBeam;BeatGroups.Text=score.BeatGrouping;PickupBox.Text=(score.PickupTicks/64m).ToString(System.Globalization.CultureInfo.CurrentCulture);sync=false;}
  void Line(double x,double y,double x2,double y2,Brush? b=null,double thickness=1){Staff.Children.Add(new Line{X1=x,Y1=y,X2=x2,Y2=y2,Stroke=b??ScoreInk,StrokeThickness=thickness,IsHitTestVisible=false});}
  void Label(string s,double x,double y,double size=16,Brush? b=null,string font="Segoe UI"){var t=new TextBlock{Text=s,FontSize=size,FontFamily=CachedFont(font),Foreground=b??ScoreInk,IsHitTestVisible=false};Canvas.SetLeft(t,x);Canvas.SetTop(t,y);Staff.Children.Add(t);}
  void Rect(double x,double y,double w,double h,Brush b){var rect=new Rectangle{Width=w,Height=h,Fill=b,IsHitTestVisible=false};Canvas.SetLeft(rect,x);Canvas.SetTop(rect,y);Staff.Children.Add(rect);}
@@ -52,7 +52,7 @@ public partial class MainWindow : Window {
  double top=StaffTop(row)+SystemOrigin(row)+StaffOffset(row,staff),bottom=top+40;string clef=score.ClefAt(staff);
  if(score.StaffCount>1){Label(score.Staves[staff].Name,22,top-39,10);if(staff==0&&score.GrandStaff&&score.StaffCount==2){Line(17,top,17,top+StaffOffset(row,1)+40,null,2);Label("⎧",1,top+3,34);Label("⎩",1,top+StaffOffset(row,1),34);}}
  string kind=StaffKind(staff);int lineCount=InstrumentRules.IsTab(kind)?InstrumentRules.Tuning(kind).Length:5;for(int k=0;k<lineCount;k++)Line(22,top+k*10,778,top+k*10);
- if(InstrumentRules.IsTab(kind))Label("TAB",25,top+5,16);else if(kind=="Drums")Label("Ⅱ",25,top+5,25);else Label(clef=="Fa"?"𝄢":clef=="Do"?"𝄡":"𝄞",23,top-18,51,null,"Segoe UI Symbol");
+ if(InstrumentRules.IsTab(kind))Label("TAB",25,top+5,16);else if(kind=="Drums")Label("Ⅱ",25,top+5,25);else DrawClef(clef,23,top,51);
  int[] sharp=PitchRules.SignaturePositions(clef,true),flat=PitchRules.SignaturePositions(clef,false);
  for(int k=0;k<(kind=="Standard"?Math.Abs(score.Key):0);k++){int step=(score.Key>0?sharp:flat)[k];Label(score.Key>0?"♯":"♭",60+k*11,bottom-step*5-13,19);}
  double meterX=65+Math.Abs(score.Key)*11;
@@ -72,7 +72,7 @@ public partial class MainWindow : Window {
  for(int j=0;j<ids.Count;j++){
  int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(drawingPolyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
  Brush ink=printingVoices?Brushes.Black:i==playing?Brushes.MediumSeaGreen:(i==selected||multi.Contains(i))?SelectionInk:VoiceInk(n);if(!n.Rest&&InstrumentRules.IsTab(kind))y=top+(Math.Clamp(n.TabString,1,lineCount)-1)*10;else if(!n.Rest&&kind=="Drums")y=bottom-InstrumentRules.DrumStep(n.DrumPitch)*5;hits.Add((i,x,y));int firstVisual=Staff.Children.Count;
- if(!n.Rest&&n.LocalClef!=null&&(j==0||score.ClefOf(score.Notes[ids[j-1]])!=score.ClefOf(n)))Label(n.LocalClef=="Fa"?"𝄢":n.LocalClef=="Do"?"𝄡":"𝄞",x-22,top-17,34,null,"Segoe UI Symbol");
+ if(!n.Rest&&n.LocalClef!=null&&(j==0||score.ClefOf(score.Notes[ids[j-1]])!=score.ClefOf(n)))DrawClef(n.LocalClef,x-22,top,34);
  if(n.Rest){if(n.Duration<=2)Rect(x-6,n.Duration==1?top+10:top+15,12,5,ink);else Label(n.Duration==4?"𝄽":n.Duration==8?"𝄾":n.Duration==16?"𝄿":n.Duration==32?"𝅀":"𝅁",x-8,y-22,30,ink,"Segoe UI Symbol");}
  else if(InstrumentRules.IsTab(kind)){Rect(x-8,y-8,16,16,ScorePaper);Label(n.Fret.ToString(),x-6,y-10,14,ink);if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+7,y,x+7,top-12,ink,1.2);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+7,top-12+jj*5,x+15,top-4+jj*5,ink,1.3);}}
  else if(kind=="Drums"){if(InstrumentRules.Cymbal(n.DrumPitch)){Line(x-5,y-4,x+5,y+4,ink,1.7);Line(x-5,y+4,x+5,y-4,ink,1.7);}else{var head=new Ellipse{Width=11,Height=8,Fill=ink,IsHitTestVisible=false};Canvas.SetLeft(head,x-5);Canvas.SetTop(head,y-4);Staff.Children.Add(head);}if(n.Duration!=1&&!beamMembers.Contains(i)){Line(x+5,y,x+5,y-32,ink,1.3);for(int d=n.Duration,jj=0;d>=8;d/=2,jj++)Line(x+5,y-32+jj*5,x+13,y-24+jj*5,ink,1.3);}}
