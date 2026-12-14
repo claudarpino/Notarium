@@ -3,7 +3,12 @@ public static class EngravingLayout {
  // Width demand uses distinct rhythmic columns, accidentals, grace notes and clef changes.
  public static double MeasureDemand(Score s,IEnumerable<VoiceEvent> events){
  var a=events.ToArray();var columns=a.GroupBy(e=>e.Start).ToArray();
- return Math.Max(90,40+columns.Sum(g=>14.0+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?7:0)+(n.ChordAccidentals?.Count>0?8:0)+(n.Grace?6:0); })));
+ return Math.Max(90,32+columns.Sum(g=>11.0+g.Max(e=>{var n=s.Notes[e.Index];return (n.Accidental!=0?4:0)+(n.ChordAccidentals?.Count>0?5:0)+(n.Grace?6:0); })));
+ }
+ public static Dictionary<int,int> AccidentalColumns(IEnumerable<int> steps){
+ var result=new Dictionary<int,int>();var last=new List<int>();
+ foreach(int step in steps.Distinct().OrderByDescending(v=>v)){int c=0;while(c<last.Count&&last[c]-step<6)c++;if(c==last.Count)last.Add(step);else last[c]=step;result[step]=c;}
+ return result;
  }
  public static List<int[]> Systems(IReadOnlyList<double> demands,double width){
  var result=new List<int[]>();var row=new List<int>();double used=0;
