@@ -265,3 +265,14 @@ var manualBarAudit=EngravingLayout.OffsetBoundaries(new[]{100d,250d,500d,778d},n
 Check(manualBarAudit.SequenceEqual(new[]{100d,285d,480d,778d}),"manual bar offsets preserve adaptive widths and final boundary");
 var emptySystemsAudit=new Score{MinimumMeasures=8,ConfirmedSystems=2};
 Check(MeasureLayout.Measures(emptySystemsAudit).Count==8&&EngravingLayout.FixedSystems(emptySystemsAudit,8).Count==2,"empty added systems retain all measure slots");
+
+var editorialAudit=new Score{Title="Obra",Subtitle="Versión coral",Lyricist="Poeta",Composer="Compositor",Arranger="Arreglador",Genre="Milonga",Source="Archivo"};
+Check(EditorialMetadata.Credits(editorialAudit).SequenceEqual(new[]{"Letra: Poeta","Música: Compositor","Arr.: Arreglador"}),"editorial credit order");
+Check(EditorialMetadata.Credits(new Score{Composer="Autor"}).SequenceEqual(new[]{"Música: Autor"}),"omit empty credits");
+var editorialSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(editorialAudit))!;
+Check(editorialSaved.Lyricist=="Poeta"&&editorialSaved.Arranger=="Arreglador"&&editorialSaved.Genre=="Milonga"&&editorialSaved.Source=="Archivo","editorial native persistence");
+var editorialLegacy=System.Text.Json.JsonSerializer.Deserialize<Score>("{\"Title\":\"Anterior\",\"Composer\":\"Autor\"}")!;
+Check(EditorialMetadata.Credits(editorialLegacy).SequenceEqual(new[]{"Música: Autor"}),"legacy composer retained");
+var editorialXml=new System.Xml.Linq.XElement("score-partwise",new System.Xml.Linq.XElement("work",new System.Xml.Linq.XElement("work-title",editorialAudit.Title)),new System.Xml.Linq.XElement("movement-title",editorialAudit.Subtitle),EditorialMetadata.Identification(editorialAudit));
+var editorialImported=new Score();EditorialMetadata.Read(editorialImported,editorialXml);
+Check(editorialImported.Title==editorialAudit.Title&&editorialImported.Subtitle==editorialAudit.Subtitle&&EditorialMetadata.Credits(editorialImported).SequenceEqual(EditorialMetadata.Credits(editorialAudit))&&editorialImported.Genre==editorialAudit.Genre&&editorialImported.Source==editorialAudit.Source,"editorial MusicXML roundtrip");
