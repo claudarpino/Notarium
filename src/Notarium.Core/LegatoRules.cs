@@ -1,5 +1,8 @@
 namespace Notarium.Core;
 public static class LegatoRules {
+ // Curvature is measured from the chord between the actual endpoints, not the note centers.
+ public static double CurveRise(double span,bool tie)=>Math.Clamp(span*(tie?0.15:0.20),tie?6:9,tie?16:24);
+
  public static bool Contiguous(Score s,VoiceEvent a,VoiceEvent b)=>a.Staff==b.Staff&&a.Voice==b.Voice&&Math.Abs(VoiceTimeline.MeasureStart(s,a.Measure)+a.Start+a.Duration-VoiceTimeline.MeasureStart(s,b.Measure)-b.Start)<=MeasureLayout.Epsilon;
  public static bool CanTie(Score s,VoiceEvent a,VoiceEvent b,IReadOnlyList<int> first,IReadOnlyList<int> second)=>!s.Notes[a.Index].Rest&&!s.Notes[b.Index].Rest&&!s.Notes[a.Index].Grace&&!s.Notes[b.Index].Grace&&Contiguous(s,a,b)&&first.Count>0&&first.SequenceEqual(second);
  public static List<(decimal Time,int Index,bool On)> Schedule(Score s,IEnumerable<int> order,Func<int,int[]> pitches){
