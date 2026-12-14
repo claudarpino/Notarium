@@ -11,11 +11,12 @@ public partial class MainWindow {
  void BuildHitIndex(){hitIndex=hits.ToDictionary(h=>h.Index);}
  void DrawBeams(){foreach(var g in beamGroups){if(g.Any(i=>!hitIndex.ContainsKey(i)))continue;var h=g.Select(i=>hitIndex[i]).ToArray();var ns=g.Select(i=>score.Notes[i]).ToArray();bool up=ns.FirstOrDefault(n=>n.StemDirection!=0)?.StemDirection is int d&&d!=0?d==1:ns[0].Voice==1;
  double[] xx=h.Select(v=>v.X+(up?5:-5)).ToArray();double[] outer=h.Select((v,j)=>v.Y-5*(up?Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()):Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()))).ToArray();
- double slope=Math.Clamp(outer[^1]-outer[0],-10,10)/Math.Max(1,xx[^1]-xx[0]);double y=up?outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Min()-34:outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Max()+34;
+ double slope=Math.Clamp(outer[^1]-outer[0],-8,8)/Math.Max(1,xx[^1]-xx[0]);double clearance=AdaptiveLayout?Math.Max(25,18+(ns.Max(RhythmRules.Levels)-1)*5.5):34;
+ double y=up?outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Min()-clearance:outer.Select((v,j)=>v-slope*(xx[j]-xx[0])).Max()+clearance;
  double Y(int j,int level)=>y+slope*(xx[j]-xx[0])+(up?1:-1)*5.5*(level-1);
  for(int j=0;j<h.Length;j++){double anchor=h[j].Y-5*(up?Math.Min(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()):Math.Max(0,(ns[j].Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()));Line(xx[j],anchor,xx[j],Y(j,1),!printingVoices&&(multi.Contains(g[j])||selected==g[j])?SelectionInk:ScoreInk,1.3);}
- for(int level=1;level<=4;level++){for(int j=0;j<h.Length-1;j++)if(RhythmRules.Levels(ns[j])>=level&&RhythmRules.Levels(ns[j+1])>=level)Line(xx[j],Y(j,level),xx[j+1],Y(j+1,level),ScoreInk,3.5);
- for(int j=0;j<h.Length;j++){if(RhythmRules.Levels(ns[j])<level||(j>0&&RhythmRules.Levels(ns[j-1])>=level)||(j+1<h.Length&&RhythmRules.Levels(ns[j+1])>=level))continue;int dir=j==0?1:-1;double dx=dir*Math.Min(9,Math.Abs(xx[j]-xx[j+dir])/2);Line(xx[j],Y(j,level),xx[j]+dx,Y(j,level)+slope*dx,ScoreInk,3.5);}}
+ for(int level=1;level<=ns.Max(RhythmRules.Levels);level++){for(int j=0;j<h.Length-1;j++)if(RhythmRules.Levels(ns[j])>=level&&RhythmRules.Levels(ns[j+1])>=level)Line(xx[j],Y(j,level),xx[j+1],Y(j+1,level),ScoreInk,AdaptiveLayout?2.8:3.5);
+ for(int j=0;j<h.Length;j++){if(RhythmRules.Levels(ns[j])<level||(j>0&&RhythmRules.Levels(ns[j-1])>=level)||(j+1<h.Length&&RhythmRules.Levels(ns[j+1])>=level))continue;int dir=j==0?1:-1;double dx=dir*Math.Min(9,Math.Abs(xx[j]-xx[j+dir])/2);Line(xx[j],Y(j,level),xx[j]+dx,Y(j,level)+slope*dx,ScoreInk,AdaptiveLayout?2.8:3.5);}}
  }}
  void ToggleMulti(Point p){var nearest=hits.OrderBy(h=>(p-new Point(h.X,h.Y)).Length).FirstOrDefault();if(hits.Count==0||(p-new Point(nearest.X,nearest.Y)).Length>22)return;if(multi.Count==0&&selected>=0)multi.Add(selected);if(!multi.Add(nearest.Index))multi.Remove(nearest.Index);selected=multi.Count>0?multi.Min():-1;Draw();Status.Text=$"{multi.Count} elementos seleccionados";}
  void SelectAllNotes(){multi.Clear();foreach(int i in Enumerable.Range(0,score.Notes.Count))multi.Add(i);selected=multi.Count>0?0:-1;Draw();}
