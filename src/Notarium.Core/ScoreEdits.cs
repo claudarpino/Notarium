@@ -11,16 +11,16 @@ public static class ScoreEdits {
  int count=MeasureLayout.Measures(score).Count;if(at<0||at>count||count>=10001||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
  VoiceTimeline.Pin(score);for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.Measure>=at)score.Notes[i]=n with{Measure=n.Measure+1};}
  Dictionary<int,T> Shift<T>(Dictionary<int,T> d)=>d.ToDictionary(v=>v.Key>=at?v.Key+1:v.Key,v=>v.Value);
- score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
+ score.MeterChanges=Shift(score.MeterChanges);score.ImportedMeasureCapacities=Shift(score.ImportedMeasureCapacities);score.BarStyles=Shift(score.BarStyles);score.Endings=Shift(score.Endings);score.RepeatCounts=Shift(score.RepeatCounts);
  // Offsets are system-relative; recalculate layout after measure insertion.
  score.BarOffsets.Clear();score.MinimumMeasures=count+1;
- score.ConfirmedSystems=Math.Max(score.ConfirmedSystems,(score.MinimumMeasures+2)/3);
+ score.ConfirmedSystems=Math.Max(score.ConfirmedSystems,(score.MinimumMeasures+score.FixedMeasuresPerSystem-1)/score.FixedMeasuresPerSystem);
  }
 
  // Move an existing boundary without changing rhythm or the measure count.
- public static double BarOffset(int measure,double x,double start,double end,double left,double right){
- if(measure<0||measure%3==2||!double.IsFinite(x)||end<=start||right-left<80)return 0;
- double w=(end-start)/3,standard=start+(measure%3+1)*w;
+ public static double BarOffset(int measure,double x,double start,double end,double left,double right,int perSystem=3){
+ if(measure<0||measure%perSystem==perSystem-1||!double.IsFinite(x)||end<=start||right-left<80)return 0;
+ double w=(end-start)/perSystem,standard=start+(measure%perSystem+1)*w;
  return Math.Clamp(Math.Clamp(x,left+40,right-40)-standard,-w*.25,w*.25);
  }
  public static int[] DeletionSet(Score score,IEnumerable<int> selection){
