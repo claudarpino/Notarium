@@ -12,6 +12,17 @@ public partial class MainWindow {
  rowGeometry=adaptive?systems.Select(row=>EngravingLayout.SystemGeometry(score,row.SelectMany(m=>measures[m]).Select(i=>score.Notes[i]))).ToArray():Array.Empty<(int[],int,int)>();
  }
  void SyncStaves(){if(StaffSelector==null)return;activeStaff=Math.Clamp(activeStaff,0,score.StaffCount-1);StaffSelector.ItemsSource=score.Staves.Count==0?new[]{"Pentagrama 1"}:score.Staves.Select(p=>p.Name).ToArray();StaffSelector.SelectedIndex=activeStaff;}
+ void SyncClefSelector(){
+ if(Clef==null)return;
+ if(Clef.Items.Count!=ClefRules.All.Length){Clef.Items.Clear();foreach(var d in ClefRules.All)Clef.Items.Add(new ComboBoxItem{Content=d.Name,Tag=d.Id});}
+ Clef.SelectedItem=Clef.Items.OfType<ComboBoxItem>().FirstOrDefault(v=>(string?)v.Tag==score.ClefAt(activeStaff));
+ }
+ void DrawClef(string id,double x,double top,double size){
+ var d=ClefRules.Get(id);int defaultLine=d.Sign=="F"?4:d.Sign=="C"?3:2;
+ double y=top-18+(defaultLine-d.Line)*10+(51-size)*.4;
+ Label(d.Glyph,x,y,size,null,"Segoe UI Symbol");
+ if(d.Octave!=0)Label(Math.Abs(d.Octave)==1?"8":"15",x+10,d.Octave>0?y-9:y+size-5,10);
+ }
  void SyncStaffInstrument(){
  if(Instrument==null)return;
  int program=ScoreEdits.InstrumentAt(score,activeStaff);
@@ -26,7 +37,7 @@ public partial class MainWindow {
  Status.Text="Instrumento MIDI actualizado; claves y notas conservadas.";
  }
  void ApplyStaffClef(object sender,RoutedEventArgs e){
- if(Clef.SelectedItem is not ComboBoxItem item||item.Content is not string chosen)return;
+ if(Clef.SelectedItem is not ComboBoxItem item||item.Tag is not string chosen)return;
  if(chosen==score.ClefAt(activeStaff))return;
  // Preserve sounding pitch when changing the written clef.
  int delta=PitchRules.Baseline(score.ClefAt(activeStaff))-PitchRules.Baseline(chosen);
@@ -37,10 +48,10 @@ public partial class MainWindow {
  if(activeStaff==0)score.Clef=chosen;
  Draw();
  }
- void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){Clef.SelectedIndex=score.ClefAt(activeStaff)=="Fa"?1:score.ClefAt(activeStaff)=="Do"?2:0;}SyncStaffInstrument(); }
+ void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){SyncClefSelector();}SyncStaffInstrument(); }
  int ChannelFor(Note n){if(StaffKind(n.StaffIndex)=="Drums")return 9;if(score.StaffCount==1)return n.Voice-1;int ch=n.StaffIndex;return ch>=9?ch+1:ch;}
  IEnumerable<(int Channel,int Program,int Volume)> AudioLanes(){if(score.StaffCount==1){if(StaffKind(0)=="Drums"){yield return(9,0,100);yield break;}for(int v=0;v<4;v++)yield return(v,score.Staves.Count==1?score.Staves[0].Program:VoiceProgram(v),VoiceVolume(v));}else{for(int i=0;i<score.StaffCount;i++)yield return(StaffKind(i)=="Drums"?9:i>=9?i+1:i,score.Staves[i].Program,100);}}
- void ManageStaves(object s,RoutedEventArgs e){var panel=new StackPanel{Margin=new Thickness(16),Width=360};var list=new ListBox{Height=130};panel.Children.Add(list);var name=new TextBox{Text="Instrumento",Margin=new Thickness(0,6,0,0)};panel.Children.Add(name);var clef=new ComboBox{ItemsSource=new[]{"Sol","Fa","Do"},SelectedIndex=0};panel.Children.Add(clef);var program=new TextBox{Text="0",ToolTip="Programa MIDI 0–127"};panel.Children.Add(program);var items=score.Staves.Count==0?new List<StaffPart>{new("Instrumento 1",score.Clef,score.Instrument)}:score.Staves.ToList();bool grand=score.GrandStaff;void Refresh(){list.ItemsSource=null;list.ItemsSource=items.Select(p=>$"{p.Name} · {p.Clef} · MIDI {p.Program}").ToArray();}Refresh();var w=ToolDialog("Pentagramas e instrumentos",panel);
+ void ManageStaves(object s,RoutedEventArgs e){var panel=new StackPanel{Margin=new Thickness(16),Width=360};var list=new ListBox{Height=130};panel.Children.Add(list);var name=new TextBox{Text="Instrumento",Margin=new Thickness(0,6,0,0)};panel.Children.Add(name);var clef=new ComboBox{ItemsSource=ClefRules.All.Select(d=>d.Id).ToArray(),SelectedIndex=0};panel.Children.Add(clef);var program=new TextBox{Text="0",ToolTip="Programa MIDI 0–127"};panel.Children.Add(program);var items=score.Staves.Count==0?new List<StaffPart>{new("Instrumento 1",score.Clef,score.Instrument)}:score.Staves.ToList();bool grand=score.GrandStaff;void Refresh(){list.ItemsSource=null;list.ItemsSource=items.Select(p=>$"{p.Name} · {p.Clef} · MIDI {p.Program}").ToArray();}Refresh();var w=ToolDialog("Pentagramas e instrumentos",panel);
  void AddButton(string text,Action run){var b=new Button{Content=text,Margin=new Thickness(0,4,0,0)};b.Click+=(_,_)=>run();panel.Children.Add(b);}
  AddButton("Agregar instrumento",()=>{if(items.Count>=15||!int.TryParse(program.Text,out int p)||p<0||p>127)return;items.Add(new(name.Text,(string)clef.SelectedItem,p));grand=false;Refresh();});
  AddButton("Actualizar seleccionado",()=>{int i=list.SelectedIndex;if(i<0||!int.TryParse(program.Text,out int p)||p<0||p>127)return;items[i]=items[i] with{Name=name.Text,Clef=(string)clef.SelectedItem,Program=p};Refresh();});
