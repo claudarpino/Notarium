@@ -29,18 +29,25 @@ using (var first = new RecoveryStore(recoveryDirectory))
 using (var second = new RecoveryStore(recoveryDirectory))
 {
     first.PrepareWrite();
-    File.WriteAllText(first.SnapshotPath, "first");
+    string firstJson=System.Text.Json.JsonSerializer.Serialize(new Score{Title="first"});
+    File.WriteAllText(first.SnapshotPath, firstJson);
     second.Clear();
     Check(File.Exists(first.SnapshotPath) && second.ReadLatest() == null, "live session recovery isolated");
     second.PrepareWrite();
     File.WriteAllText(second.SnapshotPath, "second");
     second.Clear();
     first.Dispose(); // Simulate loss of the process lock after an unexpected exit.
-    Check(second.ReadLatest() == "first", "abandoned recovery survives another session closing");
+    Check(second.ReadLatest() == firstJson, "abandoned recovery survives another session closing");
     File.Delete(first.SnapshotPath);
     string legacyPath = Path.Combine(recoveryDirectory, "recovery.notarium");
-    File.WriteAllText(legacyPath, "legacy");
-    Check(second.ReadLatest() == "legacy", "legacy recovery readable");
+    string legacyJson=System.Text.Json.JsonSerializer.Serialize(new Score{Title="legacy"});
+    File.WriteAllText(legacyPath, legacyJson);
+    Check(second.ReadLatest() == legacyJson, "legacy recovery readable");
+    string damaged=Path.Combine(recoveryDirectory,"recovery-"+Guid.NewGuid().ToString("N")+".notarium");
+    File.WriteAllText(damaged,"{broken");File.SetLastWriteTimeUtc(damaged,DateTime.UtcNow.AddMinutes(1));
+    Check(second.ReadLatest()==legacyJson,"corrupt latest recovery falls back to valid snapshot");
+    File.WriteAllText(damaged,System.Text.Json.JsonSerializer.Serialize(new Score{Tempo=0}));File.SetLastWriteTimeUtc(damaged,DateTime.UtcNow.AddMinutes(1));
+    Check(second.ReadLatest()==legacyJson,"invalid score recovery falls back");File.Delete(damaged);
     File.Delete(legacyPath);
 }
 Directory.Delete(recoveryDirectory);
@@ -55,3 +62,206 @@ Check(namedVoices["upper"]==2 && namedVoices["1"]==1 && namedVoices["4"]==4,"ext
 Check(PitchRules.ImportedAccidental(0,0,false)==0 && PitchRules.ImportedAccidental(1,1,false)==0,"omit implied accidentals on import");
 Check(PitchRules.ImportedAccidental(0,1,false)==2 && PitchRules.ImportedAccidental(0,0,true)==2,"retain cancellation and written natural");
 Check(PitchRules.ImportedAccidental(2,0,false)==3 && PitchRules.ImportedAccidental(-2,0,false)==-2,"preserve double accidentals");
+
+var melodyScore=new Score{Notes=new(){new(5,4,Measure:0),new(6,4,Measure:0),new(7,4,Measure:0),new(8,4,Measure:0),new(5,4,Measure:1),new(6,4,Rest:true,Measure:1)}};
+var melodyBefore=VoiceTimeline.Build(melodyScore);var proposals=ChordMelody.Suggest(melodyScore,0,1,3,2,false,true);Check(proposals.Count==3&&proposals.All(c=>c.Offsets.Length==2&&c.Offsets.All(o=>o<0)&&c.Midi.Length==3),"chord melody two slots and lower triads");Check(melodyScore.Notes.All(n=>n.Chord==null),"harmony preview does not modify score");ChordMelody.Apply(melodyScore,proposals,true);Check(VoiceTimeline.Build(melodyScore).SequenceEqual(melodyBefore)&&melodyScore.Notes[0].Step==5&&melodyScore.Notes[5].Rest,"harmony preserves melody rhythm and rests");Check(ChordMelody.Suggest(melodyScore,0,1,2,1,false,true,new[]{0}).Count==0,"preserve existing chords");
+
+var deletionScore=new Score{Notes=new(){new(4,4,Measure:0,Tie:true),new(4,4,Measure:0),new(6,4,Voice:2,Measure:0),new(7,4,Measure:1)}};
+ScoreEdits.Delete(deletionScore,new[]{1,99});Check(deletionScore.Notes.Count==3&&!deletionScore.Notes[0].Tie&&deletionScore.Notes[2].Measure==1,"deletion preserves other lanes and clears orphan tie");
+var deletionTuplets=new Score{Notes=new(){new(4,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(5,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(6,8,TupletActual:3,TupletNormal:2,TupletGroup:"g"),new(7,4)}};
+Check(ScoreEdits.DeletionSet(deletionTuplets,new[]{1}).Length==3,"tuplet deletion expands group");
+Check(ScoreEdits.BarOffset(0,350,100,700,100,500)==50,"manual bar offset");Check(ScoreEdits.BarOffset(2,500,100,700,500,700)==0,"system end remains fixed");
+
+var insertedMeasureScore=new Score{Notes=new(){new(4,4,Measure:0),new(5,4,Measure:1)},BarStyles=new(){{1,"Final"}}};
+ScoreEdits.InsertMeasure(insertedMeasureScore,1);Check(MeasureLayout.Measures(insertedMeasureScore).Count==3&&MeasureLayout.Measures(insertedMeasureScore)[1].Count==0&&insertedMeasureScore.Notes[1].Measure==2&&insertedMeasureScore.BarStyles[2]=="Final","insert empty measure shifts notes and styles");
+ScoreEdits.InsertMeasure(insertedMeasureScore,3);Check(MeasureLayout.Measures(insertedMeasureScore).Count==4,"persist trailing empty measures");
+var tiedScore=new Score{Notes=new(){new(4,1,Measure:0,Tie:true),new(4,4,Measure:1),new(5,4,Measure:1)}};
+var tiedEvents=LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step});Check(tiedEvents.Count==4&&tiedEvents.Any(e=>!e.On&&e.Index==0&&e.Time==320),"tie sustains across bar without reattack");
+tiedScore.Notes[1]=tiedScore.Notes[1] with{Step=6};Check(LegatoRules.Schedule(tiedScore,new[]{0,1},i=>new[]{60+tiedScore.Notes[i].Step}).Count==6,"different pitches do not tie");
+
+Check(Math.Abs(PageLayout.A4Width/96*25.4-210)<0.000001&&Math.Abs(PageLayout.A4Height/96*25.4-297)<0.000001,"A4 physical dimensions");
+var pageSlices=PageLayout.Split(2870,280,70,1200);Check(pageSlices.Sum(v=>v.Height)==2870&&pageSlices.Zip(pageSlices.Skip(1),(a,b)=>a.Start+a.Height==b.Start).All(v=>v),"pagination covers complete score without gaps");
+Check(pageSlices.Take(pageSlices.Count-1).All(v=>v.Height%280==0),"pagination breaks on system boundaries");
+Check(PageLayout.Split(1190,280,70,1200).Count==1,"trailing space does not create blank page");
+
+foreach(int sh in new[]{140,280,560,1120}){int pp=PageLayout.SystemsPerPage(sh);double sc=PageLayout.EditorScale(sh);Check(pp>=1&&sc>0,"editor page capacity");Check(Math.Abs((PageLayout.EditorSystemY(pp,sh)-PageLayout.EditorSystemY(0,sh))*sc-PageLayout.A4Height-PageLayout.EditorGap)<0.0001,"editor page gap and system origin");Check(Math.Abs(PageLayout.EditorPageHeight(sh)*sc-PageLayout.A4Height)<0.0001,"editor retains A4 height");}
+
+foreach(int sh in new[]{140,280,420,560,1120}){int per=PageLayout.SystemsPerPage(sh);double scale=PageLayout.EditorScale(sh),pitch=(PageLayout.A4Height+PageLayout.EditorGap)/scale;
+for(int row=0;row<per*3;row++){double local=PageLayout.EditorSystemY(row,sh)-(row/per)*pitch;Check(local>=PageLayout.Margin/scale&& (local+sh+35)*scale<=PageLayout.A4Height-PageLayout.Margin-PageLayout.Footer+0.001,"whole system fits inside A4 page");}}
+
+var xmlLinkScore=new Score{Notes=new(){new(4,1,Measure:0,Tie:true,Slur:true),new(4,4,Measure:1,Slur:true),new(6,4,Measure:1),new(7,4,Measure:1,Voice:2)}};
+var xmlLinkMarks=MusicXmlLinks.Build(xmlLinkScore,i=>new[]{60+xmlLinkScore.Notes[i].Step});
+Check(xmlLinkMarks[0].TieStart&&xmlLinkMarks[1].TieStop&&xmlLinkMarks[0].SlurStart&&xmlLinkMarks[2].SlurStop&&!xmlLinkMarks[3].SlurStart,"MusicXML lane-aware link endpoints");
+var xmlLinkReader=new MusicXmlLinks.Reader();
+for(int i=0;i<xmlLinkScore.Notes.Count;i++){var element=new System.Xml.Linq.XElement("note",new System.Xml.Linq.XElement("duration",64),new System.Xml.Linq.XElement("voice",xmlLinkScore.Notes[i].Voice));MusicXmlLinks.Write(element,xmlLinkMarks[i],false);var parsed=xmlLinkReader.Read(xmlLinkScore.Notes[i] with{Tie=false,Slur=false},element);Check(parsed.Tie==xmlLinkScore.Notes[i].Tie&&parsed.Slur==xmlLinkScore.Notes[i].Slur,"MusicXML links round trip "+i);}
+
+var midiAuditScore=new Score{Notes=new(){new(4,4,Measure:0,Articulation:"Staccato"),new(4,4,Rest:true,Measure:0),new(5,4,Measure:0,Articulation:"Tenuto"),new(6,4,Measure:2)}};
+var midiAuditEvents=LegatoRules.Schedule(midiAuditScore,new[]{0,1,2},i=>new[]{60+midiAuditScore.Notes[i].Step});
+Check(midiAuditEvents.Any(e=>e.Index==0&&!e.On&&e.Time==32),"staccato MIDI gate");
+Check(midiAuditEvents.Any(e=>e.Index==2&&e.On&&e.Time==128)&&midiAuditEvents.Any(e=>e.Index==2&&!e.On&&e.Time==192),"rest and tenuto preserve timing");
+Check(midiAuditEvents.Any(e=>e.Index==3&&e.On&&e.Time==512),"empty measure preserved in MIDI timeline");
+var repeatTieAudit=new Score{Notes=new(){new(4,1,Measure:0),new(4,1,Measure:1,Tie:true)}};
+Check(LegatoRules.Schedule(repeatTieAudit,new[]{0,1,0,1},i=>new[]{64}).Count==8,"tie never joins across backward repeat jump");
+
+foreach(int count in new[]{100,500,1000,5000,10000}){
+ var large=new Score{Title="Stress "+count};
+ for(int i=0;i<count;i++)large.Notes.Add(new Note(2+i%9,8,Measure:i/8));
+ var timer=System.Diagnostics.Stopwatch.StartNew();long initialMemory=GC.GetTotalAllocatedBytes(true);
+ ScoreValidation.Validate(large);var timeline=VoiceTimeline.Build(large);var measures=MeasureLayout.Measures(large);var pitchMap=PitchRules.Resolve(large,measures);var stressOffsets=EngravingLayout.HeadOffsets(large,timeline);
+ var stressEvents=LegatoRules.Schedule(large,Enumerable.Range(0,measures.Count),i=>new[]{60+large.Notes[i].Step});
+ string json=System.Text.Json.JsonSerializer.Serialize(large);var restored=System.Text.Json.JsonSerializer.Deserialize<Score>(json)!;ScoreValidation.Validate(restored);
+ Check(timeline.Count==count&&pitchMap.Count==count&&stressOffsets.Count==count&&stressEvents.Count==2*count&&restored.Notes.Count==count,"stress integrity "+count);
+ Check(stressEvents.Zip(stressEvents.Skip(1),(a,b)=>a.Time<=b.Time).All(x=>x),"stress chronological MIDI "+count);
+ Console.WriteLine($"STRESS notes={count} measures={measures.Count} elapsed_ms={timer.Elapsed.TotalMilliseconds:F1} allocated_bytes={GC.GetTotalAllocatedBytes(true)-initialMemory}");
+}
+
+var mxlAuditPath=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N")+".mxl");
+try{
+ using(var archive=System.IO.Compression.ZipFile.Open(mxlAuditPath,System.IO.Compression.ZipArchiveMode.Create)){
+  using(var writer=new StreamWriter(archive.CreateEntry("META-INF/container.xml").Open()))writer.Write("<container><rootfiles><rootfile full-path=\"scores/test.musicxml\" media-type=\"application/vnd.recordare.musicxml+xml\"/></rootfiles></container>");
+  using(var writer=new StreamWriter(archive.CreateEntry("scores/test.musicxml").Open()))writer.Write("<score-partwise version=\"4.0\"><part id=\"P1\"/></score-partwise>");
+ }
+ Check(MusicXmlPackage.Load(mxlAuditPath).Root?.Name.LocalName=="score-partwise","compressed MusicXML manifest and nested score");
+ File.Delete(mxlAuditPath);
+ using(var archive=System.IO.Compression.ZipFile.Open(mxlAuditPath,System.IO.Compression.ZipArchiveMode.Create)){archive.CreateEntry("unrelated.txt");}
+ bool rejectedMxl=false;try{MusicXmlPackage.Load(mxlAuditPath);}catch(InvalidDataException){rejectedMxl=true;}
+ Check(rejectedMxl,"reject invalid MXL container");
+}finally{File.Delete(mxlAuditPath);}
+
+var repeatedXmlAttributes=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><divisions>4</divisions><key><fifths>0</fifths></key><clef><sign>G</sign><line>2</line></clef></attributes><note><duration>4</duration></note></measure><measure number='2'><attributes><divisions>8</divisions><key><fifths>0</fifths></key><clef><sign>G</sign><line>2</line></clef></attributes><note><duration>8</duration></note></measure></part>");
+MusicXmlAttributes.Normalize(repeatedXmlAttributes);
+Check(repeatedXmlAttributes.Descendants("attributes").Count()==1&&repeatedXmlAttributes.Descendants("duration").All(e=>(int)e==322560),"redundant attributes and duration units normalized");
+var changingMeterXml=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes></measure><measure number='2'><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes></measure></part>");
+MusicXmlAttributes.Normalize(changingMeterXml);
+Check(changingMeterXml.Descendants("time").Count()==2&&(int?)changingMeterXml.Descendants("time").Last().Element("beats")==3,"actual meter changes preserved");
+var dynamicMeterAudit=new Score{Numerator=12,Denominator=8,MeterChanges=new(){{2,new(6,4,true)},{4,new(2,4)},{5,new(12,8)}},Notes=new(){new(4,4,Measure:4,ImportedStart:64,ImportedTicks:64)}};
+ScoreValidation.Validate(dynamicMeterAudit);
+Check(dynamicMeterAudit.CapacityAt(0)==384&&dynamicMeterAudit.CapacityAt(3)==384&&dynamicMeterAudit.CapacityAt(4)==128&&dynamicMeterAudit.CapacityAt(5)==384,"dynamic meter capacity");
+Check(VoiceTimeline.MeasureStart(dynamicMeterAudit,5)==1664,"dynamic meter absolute timing");
+Check(RhythmRules.BeatGroups(dynamicMeterAudit,4).SequenceEqual(new[]{1,1}),"beat grouping follows active meter");
+var dynamicMeterRoundtrip=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(dynamicMeterAudit))!;
+Check(dynamicMeterRoundtrip.MeterAt(3).Hidden&&dynamicMeterRoundtrip.MeterAt(5).Denominator==8,"meter changes survive native save");
+
+
+var advancedChordAudit=new Score{Notes=new(){new(4,4,Chord:new[]{2,4},Measure:0,ChordAccidentals:new(){{2,-1},{4,1}},ImportedStart:32,ImportedTicks:48)}};
+var advancedChordPitches=PitchRules.Resolve(advancedChordAudit,MeasureLayout.Measures(advancedChordAudit));
+Check(advancedChordPitches[0][6]==-1&&advancedChordPitches[0][8]==1,"independent chord accidentals");
+var advancedChordEvent=VoiceTimeline.Build(advancedChordAudit).Single();
+Check(advancedChordEvent.Start==32&&advancedChordEvent.Duration==48,"exact imported timing");
+ScoreValidation.Validate(advancedChordAudit);
+
+var graceAuditScore=new Score{Notes=new(){new(3,8,Measure:0,ImportedStart:0,Grace:true),new(4,8,Measure:0,ImportedStart:0,Grace:true),new(5,4,Measure:0,ImportedStart:0),new(6,4,Measure:0,ImportedStart:64)}};
+var graceAuditEvents=LegatoRules.Schedule(graceAuditScore,new[]{0},i=>new[]{60+graceAuditScore.Notes[i].Step});
+Check(graceAuditEvents.Count==8&&graceAuditEvents.Any(e=>e.Index==2&&e.On&&e.Time==16)&&graceAuditEvents.Any(e=>e.Index==3&&e.On&&e.Time==64),"grace playback preserves following note timing");
+Check(VoiceTimeline.Build(graceAuditScore).Where(e=>graceAuditScore.Notes[e.Index].Grace).All(e=>e.Duration==0),"grace notes consume no written duration");
+
+var voiceReuseAuditGroups=new[]{new[]{"5","6","7","9"},new[]{"5","6","10","9"},new[]{"5","6","11"}};
+var voiceReuseAuditMap=MusicXmlVoiceMap.BuildByMeasure(voiceReuseAuditGroups,2);
+Check(voiceReuseAuditMap.Count==6&&voiceReuseAuditGroups.All(g=>g.Select(n=>voiceReuseAuditMap[n]).Distinct().Count()==g.Length),"six source labels map to four nonconflicting lanes");
+bool voiceReuseAuditRejected=false;try{MusicXmlVoiceMap.BuildByMeasure(new[]{new[]{"1","2","3","4","5"}},1);}catch(InvalidDataException){voiceReuseAuditRejected=true;}
+Check(voiceReuseAuditRejected,"reject five conflicting voices");
+
+foreach(int units in new[]{1917,1916,1908,1918})Check(MusicXmlCursor.Move(units*64m/480,256,true,256,"audit")==0,"rounded full-measure rewind "+units);
+Check(MusicXmlCursor.Move(64,32,true,256,"audit")==32,"ordinary backup unchanged");
+bool cursorAuditRejected=false;try{MusicXmlCursor.Move(10,32,true,256,"audit");}catch(InvalidDataException){cursorAuditRejected=true;}
+Check(cursorAuditRejected,"reject genuine negative cursor");
+
+Check(MusicXmlCursor.Move(191.6m,192m,true,256m,"31")==0,"partial rewind rounding at measure 31");
+Check(MusicXmlCursor.Move(191.6m,190m,true,256m,"31")==1.6m,"positive partial rewind unchanged");
+bool partialRewindRejected=false;try{MusicXmlCursor.Move(180m,192m,true,256m,"31");}catch(InvalidDataException){partialRewindRejected=true;}
+Check(partialRewindRejected,"reject substantial partial rewind underflow");
+
+Check(MusicXmlCursor.AlignLane(1664m/  7.5m,222m,50,3,"11")==222m,"source measure 50 one tick overlap");
+Check(MusicXmlCursor.AlignLane(230m,222m,50,3,"11")==230m,"positive gap preserved");
+bool overlapAuditRejected=false;try{MusicXmlCursor.AlignLane(220m,222m,50,3,"11");}catch(InvalidDataException){overlapAuditRejected=true;}
+Check(overlapAuditRejected,"substantial overlap rejected");
+
+var exceptionalMeasureAudit=new Score{ImportedMeasureCapacities=new(){{0,264m},{28,256.4m},{47,256.26666666666666666666666667m},{51,256.8m},{54,256.13333333333333333333333333m}},Notes=new(){new(4,1,Measure:0,ImportedStart:0,ImportedTicks:256),new(5,32,Measure:0,ImportedStart:256,ImportedTicks:8),new(6,4,Measure:1,ImportedStart:0)}};
+ScoreValidation.Validate(exceptionalMeasureAudit);
+Check(VoiceTimeline.MeasureStart(exceptionalMeasureAudit,1)==264m&&VoiceTimeline.MeasureStart(exceptionalMeasureAudit,29)==7432.4m,"exceptional measure durations included in absolute timing");
+var exceptionalMeasureRoundtrip=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(exceptionalMeasureAudit))!;
+ScoreValidation.Validate(exceptionalMeasureRoundtrip);
+Check(exceptionalMeasureRoundtrip.CapacityAt(0)==264m&&exceptionalMeasureRoundtrip.CapacityAt(28)==256.4m,"exceptional measure capacities survive native save");
+
+var spacingPlain=EngravingLayout.StaffExtents(new[]{new Note(4)});
+var spacingTall=EngravingLayout.StaffExtents(new[]{new Note(20,16,TupletActual:6,TupletNormal:4)});
+var spacingLow=EngravingLayout.StaffExtents(new[]{new Note(-12,4,Chord:new[]{-4,2})});
+Check(EngravingLayout.StaffGap(spacingPlain,spacingPlain)==140,"minimum staff separation preserved");
+Check(EngravingLayout.StaffGap(spacingLow,spacingTall)>140,"expanded vertical clearance for extreme chords and tuplets");
+var adaptiveAuditRows=EngravingLayout.Systems(new[]{100d,200d,500d,100d},600);
+Check(adaptiveAuditRows.SelectMany(a=>a).SequenceEqual(Enumerable.Range(0,4)),"adaptive systems preserve measure sequence");
+var adaptiveAuditBounds=EngravingLayout.Boundaries(new[]{100d,300d},100,700);
+Check(adaptiveAuditBounds.SequenceEqual(new[]{100d,250d,700d}),"weighted measure widths");
+
+var independentSystemsAudit=new Score{ConfirmedSystems=2,MinimumMeasures=8};
+Check(EngravingLayout.FixedSystems(independentSystemsAudit,8).Select(a=>a.Length).SequenceEqual(new[]{4,4}),"default four measures per system");
+ScoreEdits.InsertMeasure(independentSystemsAudit,4);independentSystemsAudit.SystemMeasureCounts[0]=5;independentSystemsAudit.ConfirmedSystems=2;
+Check(EngravingLayout.FixedSystems(independentSystemsAudit,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"one system expands independently");
+var independentSystemsSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(independentSystemsAudit))!;
+Check(EngravingLayout.FixedSystems(independentSystemsSaved,9).Select(a=>a.Length).SequenceEqual(new[]{5,4}),"individual system widths persist");
+
+var deleteMeasureAudit=new Score{MinimumMeasures=9,ConfirmedSystems=2,SystemMeasureCounts=new(){{0,5}},Notes=new(){new Note(4,Measure:0),new Note(5,Measure:4),new Note(6,Measure:5)},MeterChanges=new(){{4,new(3,4)}}};
+ScoreEdits.DeleteMeasure(deleteMeasureAudit,4);deleteMeasureAudit.SystemMeasureCounts[0]=4;
+Check(deleteMeasureAudit.Notes.Count==2&&deleteMeasureAudit.Notes[1].Measure==4&&deleteMeasureAudit.MeterAt(4).Numerator==3,"delete measure preserves following notes and meter");
+Check(EngravingLayout.FixedSystems(deleteMeasureAudit,8).Select(a=>a.Length).SequenceEqual(new[]{4,4}),"delete measure preserves other system counts");
+
+var manualBreakAudit=new Score{MinimumMeasures=8,SystemBreaks=new(){2},PageBreaks=new(){5}};
+var breakRows=EngravingLayout.Systems(Enumerable.Repeat(90d,8).ToArray(),700,manualBreakAudit.SystemBreaks.Concat(manualBreakAudit.PageBreaks).ToHashSet());
+Check(breakRows.Select(a=>a.Length).SequenceEqual(new[]{2,3,3}),"manual breaks split adaptive systems");
+ScoreEdits.InsertMeasure(manualBreakAudit,1);
+Check(manualBreakAudit.SystemBreaks.Contains(3)&&manualBreakAudit.PageBreaks.Contains(6),"break markers follow inserted measures");
+ScoreEdits.DeleteMeasure(manualBreakAudit,1);
+Check(manualBreakAudit.SystemBreaks.Contains(2)&&manualBreakAudit.PageBreaks.Contains(5),"break markers follow deleted measures");
+var savedBreakAudit=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(manualBreakAudit))!;
+Check(savedBreakAudit.SystemBreaks.SetEquals(new[]{2})&&savedBreakAudit.PageBreaks.SetEquals(new[]{5}),"manual breaks persist");
+
+var clefCatalogAudit=ClefRules.All;
+Check(clefCatalogAudit.Length==18&&clefCatalogAudit.Select(d=>d.Id).Distinct().Count()==18,"expanded clef catalog unique identifiers");
+foreach(var d in clefCatalogAudit){
+ int referenceMidi=(d.Sign=="G"?67:d.Sign=="F"?53:60)+12*d.Octave;
+ Check(PitchRules.Midi(d.Id,2*(d.Line-1),0)==referenceMidi,"correct reference pitch "+d.Id);
+ Check(ClefRules.FromXml(ClefRules.ToXml(d.Id))==d.Id,"MusicXML clef roundtrip "+d.Id);
+ var clefScore=new Score{Clef=d.Id,Notes=new(){new Note(4)}};
+ ScoreValidation.Validate(clefScore);
+ var restoredClef=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(clefScore))!;
+ Check(restoredClef.Clef==d.Id,"native clef persistence "+d.Id);
+ foreach(var other in clefCatalogAudit){
+ int step=32-PitchRules.Baseline(d.Id);
+ int moved=step+PitchRules.Baseline(d.Id)-PitchRules.Baseline(other.Id);
+ Check(PitchRules.Midi(d.Id,step,0)==PitchRules.Midi(other.Id,moved,0),"clef change preserves sounding pitch "+d.Id+" to "+other.Id);
+ }
+}
+
+var lineClefAudit=new Score{MinimumMeasures=12,Notes=new(){new Note(4,Measure:0),new Note(4,Measure:4),new Note(4,Measure:8)}};
+var beforeLineClef=lineClefAudit.Notes.Select(n=>PitchRules.Midi(lineClefAudit.ClefOf(n),n.Step,0)).ToArray();
+ScoreEdits.ChangeClef(lineClefAudit,0,4,"Fa",8);
+Check(lineClefAudit.ClefAt(0,0)=="Sol"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineClefAudit.ClefAt(0,8)=="Sol","only selected system changes clef");
+Check(lineClefAudit.Notes.Select(n=>PitchRules.Midi(lineClefAudit.ClefOf(n),n.Step,0)).SequenceEqual(beforeLineClef),"bounded clef change preserves sounding pitch");
+ScoreEdits.ChangeClef(lineClefAudit,0,0,"Do",4);
+Check(lineClefAudit.ClefAt(0,0)=="Do"&&lineClefAudit.ClefAt(0,4)=="Fa"&&lineClefAudit.ClefAt(0,8)=="Sol","first system clef change preserves later systems");
+
+var dynamicAudit=new Score{MinimumMeasures=3,KeyChanges=new(){{1,1},{2,-1}},TempoChanges=new(){{1,60},{2,180}},Notes=new(){new Note(1,Measure:0),new Note(1,Measure:1),new Note(1,Measure:2)}};
+ScoreValidation.Validate(dynamicAudit);
+var dynamicResolved=PitchRules.Resolve(dynamicAudit,MeasureLayout.Measures(dynamicAudit));
+Check(dynamicResolved[0][1]==0&&dynamicResolved[1][1]==1&&dynamicResolved[2][1]==0,"dynamic key alters pitch only in relevant measures");
+var tempoAudit=new PlaybackTempo(dynamicAudit,new[]{0,1,2,0});
+Check(Math.Abs(tempoAudit.MillisecondsAt(256)-2000)<0.001&&Math.Abs(tempoAudit.MillisecondsAt(512)-6000)<0.001,"dynamic tempo elapsed time");
+Check(Math.Abs(tempoAudit.TickAt(4000)-384)<0.001m,"pause resume inverse timing");
+Check(tempoAudit.Segments.Select(s=>s.Bpm).SequenceEqual(new[]{120,60,180,120}),"tempo changes follow playback repeats");
+Check(PlaybackTempo.Clicks(dynamicAudit,new[]{0,1}).Count()==8,"metronome four quarter beats per measure");
+var compoundClickAudit=new Score{Numerator=6,Denominator=8};
+Check(PlaybackTempo.Clicks(compoundClickAudit,new[]{0}).Select(v=>v.Tick).SequenceEqual(new[]{0m,96m}),"compound meter dotted quarter metronome");
+var savedDynamic=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(dynamicAudit))!;
+Check(savedDynamic.KeyAt(1)==1&&savedDynamic.TempoAt(2)==180,"dynamic attributes persist");
+ScoreEdits.InsertMeasure(dynamicAudit,1);
+Check(dynamicAudit.KeyAt(2)==1&&dynamicAudit.TempoAt(2)==60,"dynamic maps shift on insertion");
+ScoreEdits.DeleteMeasure(dynamicAudit,1);
+Check(dynamicAudit.KeyAt(1)==1&&dynamicAudit.TempoAt(1)==60,"dynamic maps shift on deletion");
+var dynamicKeyXml=System.Xml.Linq.XElement.Parse("<part><measure><attributes><divisions>4</divisions><key><fifths>0</fifths></key></attributes></measure><measure><attributes><key><fifths>2</fifths></key></attributes></measure></part>");
+MusicXmlAttributes.Normalize(dynamicKeyXml);
+Check(dynamicKeyXml.Descendants("fifths").Select(v=>(int)v).SequenceEqual(new[]{0,2}),"MusicXML normalization retains key changes");
+
+var manualBarAudit=EngravingLayout.OffsetBoundaries(new[]{100d,250d,500d,778d},new[]{0,1,2},new Dictionary<int,double>{{0,35},{1,-20},{2,99}});
+Check(manualBarAudit.SequenceEqual(new[]{100d,285d,480d,778d}),"manual bar offsets preserve adaptive widths and final boundary");
+var emptySystemsAudit=new Score{MinimumMeasures=8,ConfirmedSystems=2};
+Check(MeasureLayout.Measures(emptySystemsAudit).Count==8&&EngravingLayout.FixedSystems(emptySystemsAudit,8).Count==2,"empty added systems retain all measure slots");

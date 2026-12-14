@@ -20,7 +20,9 @@ public sealed class RecoveryStore : IDisposable
 
     public void Clear()
     {
-        if (sessionLock != null) File.Delete(SnapshotPath);
+        if (sessionLock == null) return;
+        try { File.Delete(SnapshotPath); }
+        finally { sessionLock.Dispose(); sessionLock = null; }
     }
 
     public string? ReadLatest()
@@ -35,11 +37,18 @@ public sealed class RecoveryStore : IDisposable
         {
             try
             {
-                if (path == SnapshotPath) return File.ReadAllText(path);
-                using var claim = Lock(path);
-                return File.ReadAllText(path);
+                string content;
+                if (path == SnapshotPath) content = File.ReadAllText(path);
+                else { using var claim = Lock(path); content = File.ReadAllText(path); }
+                var score = System.Text.Json.JsonSerializer.Deserialize<Score>(content);
+                if (score == null) continue;
+                ScoreValidation.Validate(score);
+                return content;
             }
             catch (IOException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            catch (System.Text.Json.JsonException) { continue; }
+            catch (InvalidDataException) { continue; }
         }
         return null;
     }
@@ -48,5 +57,5 @@ public sealed class RecoveryStore : IDisposable
         new(snapshot + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None,
             1, FileOptions.DeleteOnClose);
 
-    public void Dispose() => sessionLock?.Dispose();
+    public void Dispose() { sessionLock?.Dispose(); sessionLock = null; }
 }
