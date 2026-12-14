@@ -214,3 +214,20 @@ ScoreEdits.DeleteMeasure(manualBreakAudit,1);
 Check(manualBreakAudit.SystemBreaks.Contains(2)&&manualBreakAudit.PageBreaks.Contains(5),"break markers follow deleted measures");
 var savedBreakAudit=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(manualBreakAudit))!;
 Check(savedBreakAudit.SystemBreaks.SetEquals(new[]{2})&&savedBreakAudit.PageBreaks.SetEquals(new[]{5}),"manual breaks persist");
+
+var clefCatalogAudit=ClefRules.All;
+Check(clefCatalogAudit.Length==18&&clefCatalogAudit.Select(d=>d.Id).Distinct().Count()==18,"expanded clef catalog unique identifiers");
+foreach(var d in clefCatalogAudit){
+ int referenceMidi=(d.Sign=="G"?67:d.Sign=="F"?53:60)+12*d.Octave;
+ Check(PitchRules.Midi(d.Id,2*(d.Line-1),0)==referenceMidi,"correct reference pitch "+d.Id);
+ Check(ClefRules.FromXml(ClefRules.ToXml(d.Id))==d.Id,"MusicXML clef roundtrip "+d.Id);
+ var clefScore=new Score{Clef=d.Id,Notes=new(){new Note(4)}};
+ ScoreValidation.Validate(clefScore);
+ var restoredClef=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(clefScore))!;
+ Check(restoredClef.Clef==d.Id,"native clef persistence "+d.Id);
+ foreach(var other in clefCatalogAudit){
+ int step=32-PitchRules.Baseline(d.Id);
+ int moved=step+PitchRules.Baseline(d.Id)-PitchRules.Baseline(other.Id);
+ Check(PitchRules.Midi(d.Id,step,0)==PitchRules.Midi(other.Id,moved,0),"clef change preserves sounding pitch "+d.Id+" to "+other.Id);
+ }
+}
