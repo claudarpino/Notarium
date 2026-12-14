@@ -9,7 +9,7 @@ public static class ScoreValidation {
  if(s.GrandStaff&&s.StaffCount!=2)throw new InvalidDataException("Piano de doble pentagrama inválido.");
  if(s.BarOffsets==null||s.BarStyles==null||s.Endings==null||s.RepeatCounts==null)throw new InvalidDataException("Datos de compás ausentes.");
  if(s.BarOffsets.Any(v=>v.Key<0||v.Key>10000||!double.IsFinite(v.Value))||s.BarStyles.Keys.Concat(s.Endings.Keys).Concat(s.RepeatCounts.Keys).Any(v=>v<0||v>10000))throw new InvalidDataException("Índice de compás inválido.");
- if(VoiceTimeline.Build(s).Any(e=>e.Measure>10000))throw new InvalidDataException("Partitura demasiado extensa.");
+ if(VoiceTimeline.Build(s).Any(e=>e.Measure>10000||e.Start<0||e.Start+e.Duration>s.CapacityAt(e.Measure)+MeasureLayout.Epsilon))throw new InvalidDataException("Partitura demasiado extensa.");
  }
  public static bool CanReplace(Score s,int index,Note replacement){var e=VoiceTimeline.Build(s).First(v=>v.Index==index);return replacement.Ticks<=s.Notes[index].Ticks||VoiceTimeline.Fits(s,e.Measure,e.Voice,replacement.Ticks-s.Notes[index].Ticks,e.Staff);}
  public static bool CanResizeGroup(Score s,IEnumerable<int> indices,int actual,int normal){var ids=indices.ToHashSet();return VoiceTimeline.Build(s).GroupBy(e=>(e.Measure,e.Staff,e.Voice)).All(g=>g.Sum(e=>ids.Contains(e.Index)?(decimal)s.Notes[e.Index].BaseTicks*normal/actual:e.Duration)<=s.CapacityAt(g.Key.Measure)+MeasureLayout.Epsilon);}
