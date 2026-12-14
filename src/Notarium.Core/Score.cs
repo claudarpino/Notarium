@@ -23,6 +23,8 @@ public sealed class Score {
  public bool AutoBeam {get;set;}=true;
  public string BeatGrouping {get;set;}="";
  public int MinimumMeasures {get;set;}
+ public HashSet<int> SystemBreaks {get;set;}=new();
+ public HashSet<int> PageBreaks {get;set;}=new();
  public Dictionary<int,int> SystemMeasureCounts {get;set;}=new();
  public int MeasuresPerSystem {get;set;}=4;
  public int FixedMeasuresPerSystem=>MeasuresPerSystem==0?4:MeasuresPerSystem;
