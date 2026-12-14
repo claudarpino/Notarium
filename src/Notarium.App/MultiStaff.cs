@@ -37,16 +37,23 @@ public partial class MainWindow {
  Status.Text="Instrumento MIDI actualizado; claves y notas conservadas.";
  }
  void ApplyStaffClef(object sender,RoutedEventArgs e){
- if(Clef.SelectedItem is not ComboBoxItem item||item.Tag is not string chosen)return;
- if(chosen==score.ClefAt(activeStaff))return;
- // Preserve sounding pitch when changing the written clef.
- int delta=PitchRules.Baseline(score.ClefAt(activeStaff))-PitchRules.Baseline(chosen);
- if(score.Notes.Any(n=>n.StaffIndex==activeStaff&&!n.Rest&&n.LocalClef==null&&(n.Step+delta< -42||n.Step+delta>42))){MessageBox.Show("La nueva clave dejaría notas fuera del rango.");return;}
- Remember();
- for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.StaffIndex==activeStaff&&!n.Rest&&n.LocalClef==null)score.Notes[i]=n with{Step=n.Step+delta};}
- if(score.Staves.Count>0)score.Staves[activeStaff]=score.Staves[activeStaff] with{Clef=chosen};
- if(activeStaff==0)score.Clef=chosen;
- Draw();
+ if(Clef.SelectedItem is ComboBoxItem item&&item.Tag is string chosen)ChangeWrittenClef(activeStaff,0,chosen);
+ }
+ void ChangeWrittenClef(int staff,int from,string chosen){
+ if(!ScoreEdits.CanChangeClef(score,staff,from,chosen)){MessageBox.Show("La nueva clave dejaría notas fuera del rango.");return;}
+ Remember();ScoreEdits.ChangeClef(score,staff,from,chosen);activeStaff=staff;StaffSelector.SelectedIndex=staff;SyncClefSelector();Draw();
+ Status.Text=from==0?"Clave actualizada en todo el pentagrama.":$"Clave actualizada desde el compás {from+1}.";
+ }
+ bool OpenClefMenu(System.Windows.Point p){
+ var hit=measureHits.Where(m=>StaffKind(m.Staff)=="Standard"&&p.Y>=m.Top-25&&p.Y<=m.Top+65&&((p.X>=m.Left&&p.X<=m.Left+22)||(p.X>=20&&p.X<m.Left&&displayedSystems.Any(a=>a[0]==m.Index)))).OrderBy(m=>Math.Abs(p.Y-m.Top-20)).FirstOrDefault();
+ if(hit.Right<=hit.Left)return false;
+ var menu=new ContextMenu();
+ foreach(bool entire in new[]{true,false}){
+ var group=new MenuItem{Header=entire?"Cambiar clave de todo el pentagrama":"Cambiar clave desde este compás"};
+ foreach(var d in ClefRules.All){var item=new MenuItem{Header=d.Name};item.Click+=(_,_)=>ChangeWrittenClef(hit.Staff,entire?0:hit.Index,d.Id);group.Items.Add(item);}
+ menu.Items.Add(group);
+ }
+ menu.IsOpen=true;return true;
  }
  void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){SyncClefSelector();}SyncStaffInstrument(); }
  int ChannelFor(Note n){if(StaffKind(n.StaffIndex)=="Drums")return 9;if(score.StaffCount==1)return n.Voice-1;int ch=n.StaffIndex;return ch>=9?ch+1:ch;}
