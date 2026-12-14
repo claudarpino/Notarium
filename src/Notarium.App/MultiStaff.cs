@@ -12,7 +12,32 @@ public partial class MainWindow {
  rowGeometry=adaptive?systems.Select(row=>EngravingLayout.SystemGeometry(score,row.SelectMany(m=>measures[m]).Select(i=>score.Notes[i]))).ToArray():Array.Empty<(int[],int,int)>();
  }
  void SyncStaves(){if(StaffSelector==null)return;activeStaff=Math.Clamp(activeStaff,0,score.StaffCount-1);StaffSelector.ItemsSource=score.Staves.Count==0?new[]{"Pentagrama 1"}:score.Staves.Select(p=>p.Name).ToArray();StaffSelector.SelectedIndex=activeStaff;}
- void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){Clef.SelectedIndex=score.ClefAt(activeStaff)=="Fa"?1:score.ClefAt(activeStaff)=="Do"?2:0;} }
+ void SyncStaffInstrument(){
+ if(Instrument==null)return;
+ int program=ScoreEdits.InstrumentAt(score,activeStaff);
+ var item=Instrument.Items.OfType<ComboBoxItem>().FirstOrDefault(v=>int.TryParse(v.Tag?.ToString(),out int p)&&p==program);
+ if(item==null){item=new ComboBoxItem{Content=$"MIDI {program}",Tag=program.ToString()};Instrument.Items.Add(item);}
+ Instrument.SelectedItem=item;
+ }
+ void ApplyStaffInstrument(object sender,RoutedEventArgs e){
+ if(Instrument.SelectedItem is not ComboBoxItem item||!int.TryParse(item.Tag?.ToString(),out int program))return;
+ if(ScoreEdits.InstrumentAt(score,activeStaff)==program)return;
+ Remember();ScoreEdits.SetInstrument(score,activeStaff,program);Draw();
+ Status.Text="Instrumento MIDI actualizado; claves y notas conservadas.";
+ }
+ void ApplyStaffClef(object sender,RoutedEventArgs e){
+ if(Clef.SelectedItem is not ComboBoxItem item||item.Content is not string chosen)return;
+ if(chosen==score.ClefAt(activeStaff))return;
+ // Preserve sounding pitch when changing the written clef.
+ int delta=PitchRules.Baseline(score.ClefAt(activeStaff))-PitchRules.Baseline(chosen);
+ if(score.Notes.Any(n=>n.StaffIndex==activeStaff&&!n.Rest&&n.LocalClef==null&&(n.Step+delta< -42||n.Step+delta>42))){MessageBox.Show("La nueva clave dejaría notas fuera del rango.");return;}
+ Remember();
+ for(int i=0;i<score.Notes.Count;i++){var n=score.Notes[i];if(n.StaffIndex==activeStaff&&!n.Rest&&n.LocalClef==null)score.Notes[i]=n with{Step=n.Step+delta};}
+ if(score.Staves.Count>0)score.Staves[activeStaff]=score.Staves[activeStaff] with{Clef=chosen};
+ if(activeStaff==0)score.Clef=chosen;
+ Draw();
+ }
+ void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){Clef.SelectedIndex=score.ClefAt(activeStaff)=="Fa"?1:score.ClefAt(activeStaff)=="Do"?2:0;}SyncStaffInstrument(); }
  int ChannelFor(Note n){if(StaffKind(n.StaffIndex)=="Drums")return 9;if(score.StaffCount==1)return n.Voice-1;int ch=n.StaffIndex;return ch>=9?ch+1:ch;}
  IEnumerable<(int Channel,int Program,int Volume)> AudioLanes(){if(score.StaffCount==1){if(StaffKind(0)=="Drums"){yield return(9,0,100);yield break;}for(int v=0;v<4;v++)yield return(v,score.Staves.Count==1?score.Staves[0].Program:VoiceProgram(v),VoiceVolume(v));}else{for(int i=0;i<score.StaffCount;i++)yield return(StaffKind(i)=="Drums"?9:i>=9?i+1:i,score.Staves[i].Program,100);}}
  void ManageStaves(object s,RoutedEventArgs e){var panel=new StackPanel{Margin=new Thickness(16),Width=360};var list=new ListBox{Height=130};panel.Children.Add(list);var name=new TextBox{Text="Instrumento",Margin=new Thickness(0,6,0,0)};panel.Children.Add(name);var clef=new ComboBox{ItemsSource=new[]{"Sol","Fa","Do"},SelectedIndex=0};panel.Children.Add(clef);var program=new TextBox{Text="0",ToolTip="Programa MIDI 0–127"};panel.Children.Add(program);var items=score.Staves.Count==0?new List<StaffPart>{new("Instrumento 1",score.Clef,score.Instrument)}:score.Staves.ToList();bool grand=score.GrandStaff;void Refresh(){list.ItemsSource=null;list.ItemsSource=items.Select(p=>$"{p.Name} · {p.Clef} · MIDI {p.Program}").ToArray();}Refresh();var w=ToolDialog("Pentagramas e instrumentos",panel);
