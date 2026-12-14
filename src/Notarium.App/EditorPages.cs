@@ -18,7 +18,7 @@ public partial class MainWindow {
  double header=pageIndex==0?PageLayout.Header:15;
  double h=rowGeometry.Length>row?rowGeometry[row].Height:SystemHeight;
  double capacity=height-2*PageLayout.Margin/scale-PageLayout.Footer/scale-header-15;
- if(yUsed>0&&yUsed+h>capacity){pageIndex++;yUsed=0;header=15;}
+ if(yUsed>0&&(yUsed+h>capacity||score.PageBreaks.Contains(displayedSystems[row][0]))){pageIndex++;yUsed=0;header=15;}
  rowOrigins[row]=pageIndex*(height+gap)+PageLayout.Margin/scale+header+yUsed;
  yUsed+=h;
  }
