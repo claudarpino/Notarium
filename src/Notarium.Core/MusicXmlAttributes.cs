@@ -22,7 +22,7 @@ public static class MusicXmlAttributes {
  }
  var time=item.Element("time");int b=(int?)time?.Element("beats")??beats,bt=(int?)time?.Element("beat-type")??beatType;
  if(time!=null){if(time.Elements("beats").Count()!=1||time.Elements("beat-type").Count()!=1||b<1||b>32||bt is not (1 or 2 or 4 or 8 or 16 or 32 or 64))throw new InvalidDataException($"Compás no compatible en {number}.");if(!first&&b==beats&&bt==beatType&&time.Attribute("print-object")==null)time.Remove();}beats=b;beatType=bt;
- var k=item.Element("key");int f=(int?)k?.Element("fifths")??key;Constant(k,f==key,"armadura");key=f;
+ var k=item.Element("key");int f=(int?)k?.Element("fifths")??key;if(k!=null){if(f< -7||f>7||k.Element("fifths")==null)throw new InvalidDataException($"Armadura no compatible en {number}.");if(!first&&f==key)k.Remove();}key=f;
  var st=item.Element("staves");int n=(int?)st??staves;Constant(st,n==staves,"cantidad de pentagramas");staves=n;
  foreach(var c in item.Elements("clef").ToArray()){
  int staff=(int?)c.Attribute("number")??1;var value=((string?)c.Element("sign")??"G",(int?)c.Element("line")??2,(int?)c.Element("clef-octave-change")??0);
