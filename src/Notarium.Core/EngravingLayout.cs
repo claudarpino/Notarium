@@ -48,6 +48,16 @@ public static class EngravingLayout {
  if(demands.Count>0)result[^1]=right;return result;
  }
 
+ public static double[] OffsetBoundaries(double[] natural,int[] measures,IReadOnlyDictionary<int,double> offsets){
+ var result=(double[])natural.Clone();
+ for(int i=1;i<result.Length-1;i++){
+ double gap=Math.Min(40,Math.Min(natural[i]-natural[i-1],natural[i+1]-natural[i])*.5);
+ double lo=Math.Max(result[i-1]+gap,natural[i]-(natural[i]-natural[i-1])*.45);
+ double hi=Math.Min(natural[i+1]-gap,natural[i]+(natural[i+1]-natural[i])*.45);
+ result[i]=Math.Clamp(natural[i]+offsets.GetValueOrDefault(measures[i-1]),lo,Math.Max(lo,hi));
+ }
+ return result;
+ }
  public static double[] ManualPositions(Score score,IReadOnlyList<int> ids,double[] automatic,double left,double right){
  var xs=(double[])automatic.Clone();double lo=left+16,hi=Math.Max(lo,right-16),span=hi-lo;
  foreach(var lane in Enumerable.Range(0,ids.Count).GroupBy(j=>(score.Notes[ids[j]].StaffIndex,score.Notes[ids[j]].Voice))){
