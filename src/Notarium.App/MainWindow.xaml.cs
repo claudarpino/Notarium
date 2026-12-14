@@ -39,12 +39,13 @@ public partial class MainWindow : Window {
  int[] sharp=PitchRules.SignaturePositions(clef,true),flat=PitchRules.SignaturePositions(clef,false);
  for(int k=0;k<(kind=="Standard"?Math.Abs(score.Key):0);k++){int step=(score.Key>0?sharp:flat)[k];Label(score.Key>0?"♯":"♭",60+k*11,bottom-step*5-13,19);}
  double meterX=65+Math.Abs(score.Key)*11;
- Label(score.Numerator.ToString(),meterX,top-3,20);Label(score.Denominator.ToString(),meterX,top+17,20);
+ var rowMeter=score.MeterAt(adaptive?systems[row][0]:row*3);if(!rowMeter.Hidden){Label(rowMeter.Numerator.ToString(),meterX,top-3,20);Label(rowMeter.Denominator.ToString(),meterX,top+17,20);}
  double start=meterX+34,w=(778-start)/3;
  var rowMeasures=adaptive?systems[row]:Enumerable.Range(row*3,3).ToArray();var boundaries=adaptive?EngravingLayout.Boundaries(rowMeasures.Select(m=>demands[m]).ToArray(),start,778):Array.Empty<double>();
  for(int col=0;col<rowMeasures.Length;col++){
  int mi=rowMeasures[col];double left=adaptive?boundaries[col]:col==0?start:BarX(mi-1,start,w);double right=adaptive?boundaries[col+1]:BarX(mi,start,w);double width=right-left;DrawTrackedBar(mi,right,top,bottom);DrawEnding(mi,left,right,top);barHits.Add((mi,right,top));measureHits.Add((mi,left,right,top,staff));
  if(mi>=measures.Count)continue;
+ if(col>0&&score.MeterChanges.TryGetValue(mi,out var change)&&!change.Hidden){Label(change.Numerator.ToString(),left+2,top-3,16);Label(change.Denominator.ToString(),left+2,top+17,16);left+=24;}
  var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Max(i=>engravingEvents[i].Start+engravingEvents[i].Duration)).DefaultIfEmpty(0).Max();
  if(sum<score.CapacityAt(mi)-0.00000001m && ids.Count>0)incomplete++;if(sum>score.CapacityAt(mi)+0.00000001m)overflow++;
  if(mi==0&&score.PickupTicks>0)Label("Anacrusa",left+3,top-28,11,ScoreMuted);else Label((mi+(score.PickupTicks>0?0:1)).ToString(),left+3,top-28,11,ScoreMuted);
