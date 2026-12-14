@@ -19,8 +19,8 @@ public partial class MainWindow {
  for(int k=0;k<count;k++){var clef=first.Elements("clef").FirstOrDefault(e=>((int?)e.Attribute("number")??1)==k+1);string c=(string?)clef?.Element("sign") switch{"F"=>"Fa","C"=>"Do","G" or null=>"Sol",_=>throw new InvalidDataException("Clave no compatible.")};next.Staves.Add(new(count==1?name:name+" "+(k+1),c,program));}
  var voicesByStaff = part.Elements("measure").Elements("note")
      .GroupBy(note => (int?)note.Element("staff") ?? 1)
-     .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.Build(
-         group.Select(note => (string?)note.Element("voice") ?? "1"), group.Key));
+     .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.BuildByMeasure(
+         group.GroupBy(note=>note.Parent).Select(measure=>measure.Select(note => (string?)note.Element("voice") ?? "1")), group.Key));
  var localClefs=Enumerable.Range(offset,count).ToDictionary(i=>i,i=>next.ClefAt(i));
  int measure=-1;
  foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var accidentals = new Dictionary<(int Staff, int Step), int>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
