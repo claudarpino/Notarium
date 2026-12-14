@@ -132,8 +132,16 @@ var repeatedXmlAttributes=System.Xml.Linq.XElement.Parse("<part><measure number=
 MusicXmlAttributes.Normalize(repeatedXmlAttributes);
 Check(repeatedXmlAttributes.Descendants("attributes").Count()==1&&repeatedXmlAttributes.Descendants("duration").All(e=>(int)e==322560),"redundant attributes and duration units normalized");
 var changingMeterXml=System.Xml.Linq.XElement.Parse("<part><measure number='1'><attributes><time><beats>4</beats><beat-type>4</beat-type></time></attributes></measure><measure number='2'><attributes><time><beats>3</beats><beat-type>4</beat-type></time></attributes></measure></part>");
-bool changingMeterRejected=false;try{MusicXmlAttributes.Normalize(changingMeterXml);}catch(InvalidDataException ex){changingMeterRejected=ex.Message.Contains("compás 2");}
-Check(changingMeterRejected,"actual meter changes reported explicitly");
+MusicXmlAttributes.Normalize(changingMeterXml);
+Check(changingMeterXml.Descendants("time").Count()==2&&(int?)changingMeterXml.Descendants("time").Last().Element("beats")==3,"actual meter changes preserved");
+var dynamicMeterAudit=new Score{Numerator=12,Denominator=8,MeterChanges=new(){{2,new(6,4,true)},{4,new(2,4)},{5,new(12,8)}},Notes=new(){new(4,4,Measure:4,ImportedStart:64,ImportedTicks:64)}};
+ScoreValidation.Validate(dynamicMeterAudit);
+Check(dynamicMeterAudit.CapacityAt(0)==384&&dynamicMeterAudit.CapacityAt(3)==384&&dynamicMeterAudit.CapacityAt(4)==128&&dynamicMeterAudit.CapacityAt(5)==384,"dynamic meter capacity");
+Check(VoiceTimeline.MeasureStart(dynamicMeterAudit,5)==1664,"dynamic meter absolute timing");
+Check(RhythmRules.BeatGroups(dynamicMeterAudit,4).SequenceEqual(new[]{1,1}),"beat grouping follows active meter");
+var dynamicMeterRoundtrip=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(dynamicMeterAudit))!;
+Check(dynamicMeterRoundtrip.MeterAt(3).Hidden&&dynamicMeterRoundtrip.MeterAt(5).Denominator==8,"meter changes survive native save");
+
 
 var advancedChordAudit=new Score{Notes=new(){new(4,4,Chord:new[]{2,4},Measure:0,ChordAccidentals:new(){{2,-1},{4,1}},ImportedStart:32,ImportedTicks:48)}};
 var advancedChordPitches=PitchRules.Resolve(advancedChordAudit,MeasureLayout.Measures(advancedChordAudit));
