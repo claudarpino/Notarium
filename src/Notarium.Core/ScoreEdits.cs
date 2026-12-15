@@ -50,6 +50,24 @@ public static class ScoreEdits {
  score.ConfirmedSystems=Math.Max(score.ConfirmedSystems,(score.MinimumMeasures+score.FixedMeasuresPerSystem-1)/score.FixedMeasuresPerSystem);
  }
 
+ public static void DeleteSystem(Score score,int[] row,int[] counts,int rowIndex){
+ if(row.Length==0||counts.Length<=1||rowIndex<0||rowIndex>=counts.Length||counts[rowIndex]!=row.Length||row[0]<0||row[0]==0&&score.PickupTicks>0||row.Where((m,i)=>m!=row[0]+i).Any())throw new ArgumentException("Sistema no eliminable.");
+ int total=counts.Sum();
+ if(row[^1]>=total||total<=row.Length)throw new ArgumentException("Sistema no eliminable.");
+ // Freeze the displayed measure count before deleting, then remove the original interval backwards.
+ score.MinimumMeasures=Math.Max(score.MinimumMeasures,total);
+ for(int i=row.Length-1;i>=0;i--){
+ // Fixed layout reserves measures through ConfirmedSystems; reduce this reservation during deletion.
+ if(score.MeasuresPerSystem!=0){score.ConfirmedSystems=1;score.SystemMeasureCounts.Clear();score.SystemMeasureCounts[0]=1;}
+ DeleteMeasure(score,row[i]);
+ }
+ score.MinimumMeasures=total-row.Length;
+ if(score.MeasuresPerSystem!=0){
+ var remaining=counts.Where((_,i)=>i!=rowIndex).ToArray();
+ score.SystemMeasureCounts=remaining.Select((n,i)=>(n,i)).ToDictionary(v=>v.i,v=>v.n);
+ score.ConfirmedSystems=remaining.Length;
+ }
+ }
  public static void DeleteMeasure(Score score,int at){
  int count=MeasureLayout.Measures(score).Count;
  if(count<=1||at<0||at>=count||at==0&&score.PickupTicks>0)throw new ArgumentOutOfRangeException(nameof(at));
