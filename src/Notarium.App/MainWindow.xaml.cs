@@ -47,6 +47,30 @@ public partial class MainWindow : Window {
  double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount;
  void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
  void RefreshEditorStatus(){Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");}
+ // Collapse static primitives into retained drawings while preserving interactive bars and overlays.
+ sealed class ScoreDrawingHost : FrameworkElement {
+ readonly DrawingVisual visual=new();
+ public ScoreDrawingHost(DrawingGroup drawing){IsHitTestVisible=false;AddVisualChild(visual);using var dc=visual.RenderOpen();dc.DrawDrawing(drawing);}
+ protected override int VisualChildrenCount=>1;
+ protected override Visual GetVisualChild(int index)=>index==0?visual:throw new ArgumentOutOfRangeException(nameof(index));
+ }
+ void CompactScoreVisuals(){
+ var protectedElements=barVisuals.Values.SelectMany(v=>v).ToHashSet();
+ var original=Staff.Children.Cast<UIElement>().ToArray();
+ DrawingGroup? group=null;DrawingContext? context=null;int insertion=0;
+ void Flush(){if(context==null)return;context.Close();context=null;var host=new ScoreDrawingHost(group!);Staff.Children.Insert(insertion,host);group=null;}
+ foreach(var element in original){
+ if(protectedElements.Contains(element)||element is not System.Windows.Shapes.Shape shape||shape.Opacity!=1||shape is not (Line or Ellipse or Rectangle)){Flush();continue;}
+ double x=Canvas.GetLeft(shape),y=Canvas.GetTop(shape);if(double.IsNaN(x))x=0;if(double.IsNaN(y))y=0;
+ if(shape is not Line&&(!double.IsFinite(shape.Width)||!double.IsFinite(shape.Height)||shape.StrokeDashArray?.Count>0)){Flush();continue;}
+ if(context==null){insertion=Staff.Children.IndexOf(element);group=new DrawingGroup();context=group.Open();}
+ Pen? pen=shape.Stroke==null?null:new Pen(shape.Stroke,shape.StrokeThickness);
+ if(shape is Line line)context.DrawLine(pen??new Pen(Brushes.Transparent,0),new Point(line.X1,line.Y1),new Point(line.X2,line.Y2));
+ else if(shape is Ellipse)context.DrawEllipse(shape.Fill,pen,new Point(x+shape.Width/2,y+shape.Height/2),shape.Width/2,shape.Height/2);
+ else if(shape is Rectangle rect)context.DrawRoundedRectangle(rect.Fill,pen,new Rect(x,y,rect.Width,rect.Height),rect.RadiusX,rect.RadiusY);
+ Staff.Children.Remove(element);
+ }Flush();
+ }
  void Draw(){
  var renderClock=System.Diagnostics.Stopwatch.StartNew();
  Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
@@ -111,6 +135,7 @@ public partial class MainWindow : Window {
  }
  }
  }DrawLegatoCurves();BuildHitIndex();DrawBeams();DrawTuplets();
+ if(!printingVoices)CompactScoreVisuals();
  RefreshEditorStatus();DrawPendingTuplet();
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
