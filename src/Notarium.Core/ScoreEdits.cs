@@ -1,5 +1,17 @@
 namespace Notarium.Core;
 public static class ScoreEdits {
+ public static void DeleteStaff(Score score,int staff){
+ if(score.StaffCount<=1||staff<0||staff>=score.StaffCount)throw new ArgumentOutOfRangeException(nameof(staff));
+ int measures=MeasureLayout.Measures(score).Count;
+ VoiceTimeline.Pin(score);
+ score.Notes=score.Notes.Where(n=>n.StaffIndex!=staff).Select(n=>n.StaffIndex>staff?n with{StaffIndex=n.StaffIndex-1}:n).ToList();
+ score.Staves.RemoveAt(staff);
+ score.ClefChanges=score.ClefChanges.Where(k=>k.Key!=staff).ToDictionary(k=>k.Key>staff?k.Key-1:k.Key,k=>k.Value);
+ score.GrandStaff=false;
+ score.Clef=score.Staves[0].Clef;score.Instrument=score.Staves[0].Program;
+ score.MinimumMeasures=Math.Max(score.MinimumMeasures,measures);
+ }
+
  public static int InstrumentAt(Score score,int staff)=>score.Staves.Count>0?score.Staves[staff].Program:score.Instrument;
  public static void SetInstrument(Score score,int staff,int program){
  if(staff<0||staff>=score.StaffCount||program<0||program>127)throw new ArgumentOutOfRangeException();
