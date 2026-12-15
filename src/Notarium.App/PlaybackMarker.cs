@@ -6,9 +6,9 @@ namespace Notarium.App;
 public partial class MainWindow {
  Line? playbackMarker;
  void UpdatePlaybackMarker(){
- if(playbackMarker!=null)Staff.Children.Remove(playbackMarker);
- if(playing<0||!hitIndex.TryGetValue(playing,out var h))return;
- playbackMarker=new Line{X1=h.X,X2=h.X,Y1=h.Y-35,Y2=h.Y+25,Stroke=Brushes.MediumSeaGreen,StrokeThickness=2,Opacity=.8,IsHitTestVisible=false};
- Staff.Children.Add(playbackMarker);
+ if(playing<0||!hitIndex.TryGetValue(playing,out var h)){if(playbackMarker!=null)Staff.Children.Remove(playbackMarker);return;}
+ playbackMarker??=new Line{Stroke=Brushes.MediumSeaGreen,StrokeThickness=2,Opacity=.8,IsHitTestVisible=false};
+ playbackMarker.X1=playbackMarker.X2=h.X;playbackMarker.Y1=h.Y-35;playbackMarker.Y2=h.Y+25;
+ if(!Staff.Children.Contains(playbackMarker))Staff.Children.Add(playbackMarker);
  }
 }

@@ -44,7 +44,11 @@ public partial class MainWindow : Window {
  score.ConfirmedSystems=displayedSystems.Count;
  insertMeasurePick=false;Draw();Status.Text=$"Línea {row+1}: {count+1} compases.";
  }
+ double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount;
+ void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
+ void RefreshEditorStatus(){Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");}
  void Draw(){
+ var renderClock=System.Diagnostics.Stopwatch.StartNew();
  Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  for(int row=0;row<rows;row++){
@@ -81,7 +85,7 @@ public partial class MainWindow : Window {
  var ids=measures[mi].Where(i=>score.Notes[i].StaffIndex==staff).ToList();decimal sum=ids.GroupBy(i=>score.Notes[i].Voice).Select(g=>g.Max(i=>engravingEvents[i].Start+engravingEvents[i].Duration)).DefaultIfEmpty(0).Max();
  if(sum<score.CapacityAt(mi)-0.00000001m && ids.Count>0)incomplete++;if(sum>score.CapacityAt(mi)+0.00000001m)overflow++;
  // Measure diagnostics remain in the inspector, outside the musical notation.
- if(staff==0&&(mi==0||score.TempoChanges.ContainsKey(mi))){double tempoY=top-48;foreach(int idx in ids){var note=score.Notes[idx];if(note.Rest)continue;int highest=note.Step+Math.Max(0,(note.Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max());double clearance=note.TupletActual>1?72:StemUp(note)&&note.Duration!=1?53:22;tempoY=Math.Min(tempoY,bottom-highest*5-clearance);}Label("♩ = "+score.TempoAt(mi),left+3,Math.Max(SystemOrigin(row)+4,tempoY),12,ScoreMuted);}
+ if(staff==0&&(mi==0||score.TempoChanges.ContainsKey(mi))){double tempoY=top-48;foreach(int idx in ids){var note=score.Notes[idx];if(note.Rest)continue;int highest=note.Step+Math.Max(0,(note.Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max());double clearance=note.TupletActual>1?72:StemUp(note)&&note.Duration!=1?53:22;tempoY=Math.Min(tempoY,bottom-highest*5-clearance);}Label("♩ = "+score.TempoAt(mi),left+3,Math.Min(top-72,tempoY-18),12,ScoreMuted);}
  var positions=VoicePositions(ids,mi,left,right);
  for(int j=0;j<ids.Count;j++){
  int i=ids[j];var n=score.Notes[i];double x=positions[j],y=n.Rest?top+20+(drawingPolyphonic?(n.Voice%2==0?12:-12):0):bottom-n.Step*5;
@@ -107,9 +111,10 @@ public partial class MainWindow : Window {
  }
  }
  }DrawLegatoCurves();BuildHitIndex();DrawBeams();DrawTuplets();
- Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");DrawPendingTuplet();
+ RefreshEditorStatus();DrawPendingTuplet();
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
+ if(!printingVoices){lastDrawMilliseconds=renderClock.Elapsed.TotalMilliseconds;lastVisualCount=Staff.Children.Count;fullDrawCount++;UpdateRenderDiagnostics();}
  }
  int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,4=>3,5=>-2,_=>0};
  Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true,Voice:activeVoice,StaffIndex:activeStaff,TabString:activeString,Fret:activeFret,DrumPitch:activeDrum);
@@ -118,7 +123,7 @@ public partial class MainWindow : Window {
  void StaffDown(object s,MouseButtonEventArgs e){CloseRadial();var p=e.GetPosition(Staff);if(directTupletButton!=null){EnterDirectTuplet(p);return;}if(linkMode!=0){PickLink(p);return;}if(insertMeasurePick&&!AdaptiveLayout){InsertMeasureInSystem(p);return;}if(insertMeasurePick){PlaceNewMeasure(p);return;}if(barPick){PlaceManualBar(p);return;}if(FindBar(p)<0&&ChordInput.IsChecked!=true&&!tupletPick&&!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)&&selected>=0&&selected<score.Notes.Count&&hits.Any(h=>h.Index==selected&&(p-new Point(h.X,h.Y)).Length<=22)){multi.Clear();dragIndex=selected;dragStart=p;Staff.CaptureMouse();Draw();return;}var bar=FindBar(p);if(bar>=0){if(adaptiveFinalBars.Contains(bar)){Status.Text="La barra final del sistema es fija.";return;}BeginBarDrag(bar,p);return;}if(tupletPick){PickTuplet(p);return;}if(Keyboard.Modifiers.HasFlag(ModifierKeys.Control)){ToggleMulti(p);return;}multi.Clear();if(SelectMode.IsChecked==true){selected=-1;double best=22;foreach(var h in hits){double d=(p-new Point(h.X,h.Y)).Length;if(d<best){best=d;selected=h.Index;}}dragIndex=selected;dragStart=p;if(dragIndex>=0)Staff.CaptureMouse();Draw();return;}InsertAtPoint(p);}
  void StaffUp(object s,MouseButtonEventArgs e){if(dragBar>=0){int b=dragBar;dragBar=-1;if(Math.Abs(e.GetPosition(Staff).X-dragStart.X)>3)CommitBar(b,BarDragX(e.GetPosition(Staff)));Staff.ReleaseMouseCapture();Draw();return;}int index=dragIndex;if(index<0)return;dragIndex=-1;if(index>=0&&index<score.Notes.Count&&(e.GetPosition(Staff)-dragStart).Length>3){MoveAtPoint(index,e.GetPosition(Staff),dragStart);}Staff.ReleaseMouseCapture();Draw();}
  void LostCapture(object s,MouseEventArgs e){bool redraw=dragIndex>=0||dragBar>=0;dragIndex=-1;dragBar=-1;ClearDragPreview();ClearBarPreview();if(redraw)Draw();}
- void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);Draw();}
+ void Duration(object s,RoutedEventArgs e){duration=int.Parse((string)((Button)s).Tag);ClearGhost();RefreshEditorStatus();}
  void ApplyNote(object s,RoutedEventArgs e){if(selected<0)return;var old=score.Notes[selected];var replacement=Make(old.Step) with {Chord=restMode?null:old.Chord,Dynamic=old.Dynamic,Articulation=old.Articulation,Tie=old.Tie,Slur=old.Slur,Lyric=old.Lyric,Harmony=old.Harmony,Ornament=old.Ornament,Fermata=old.Fermata,StemDirection=old.StemDirection,BeamMode=old.BeamMode,Voice=old.Voice,StaffIndex=old.StaffIndex,TabString=old.TabString,Fret=old.Fret,DrumPitch=old.DrumPitch,Measure=old.Measure,Horizontal=old.Horizontal,TupletActual=old.TupletActual,TupletNormal=old.TupletNormal,TupletGroup=old.TupletGroup};if(!TryReplaceNote(selected,replacement))return;Draw();}
  void DeleteSelected(object s,RoutedEventArgs e){DeleteNotes(multi.Count>0?multi.ToArray():new[]{selected});}
  void Transpose(object s,RoutedEventArgs e){Move(int.Parse((string)((Button)s).Tag));}
@@ -132,7 +137,7 @@ public partial class MainWindow : Window {
  void NewScore(object s,RoutedEventArgs e){if(Confirm())Reset(new(),null);}
  void OpenScore(object s,RoutedEventArgs e){if(!Confirm())return;var d=new OpenFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium"};if(d.ShowDialog()!=true)return;OpenScorePath(d.FileName);}
  internal void OpenScorePath(string file){try{var loaded=JsonSerializer.Deserialize<Score>(File.ReadAllText(file))??throw new InvalidDataException();ScoreValidation.Validate(loaded);Reset(loaded,file);}catch(Exception ex){MessageBox.Show(this,ex.Message,"Notarium",MessageBoxButton.OK,MessageBoxImage.Warning);}}
- bool Save(bool asNew){string? target=path;if(target==null||asNew){var d=new SaveFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium",DefaultExt=".notarium"};if(d.ShowDialog()!=true)return false;target=d.FileName;}try{ScoreValidation.Validate(score);WriteScoreAtomic(target);path=target;dirty=false;ClearRecovery();Draw();return true;}catch(Exception ex){MessageBox.Show(ex.Message);return false;}}
+ bool Save(bool asNew){string? target=path;if(target==null||asNew){var d=new SaveFileDialog{Filter="Partitura Notarium (*.notarium)|*.notarium",DefaultExt=".notarium"};if(d.ShowDialog()!=true)return false;target=d.FileName;}try{ScoreValidation.Validate(score);WriteScoreAtomic(target);path=target;dirty=false;ClearRecovery();RefreshEditorStatus();return true;}catch(Exception ex){MessageBox.Show(ex.Message);return false;}}
  void SaveScore(object s,RoutedEventArgs e)=>Save(false);
  void SaveAs(object s,RoutedEventArgs e)=>Save(true);
  void ClosingWindow(object? s,System.ComponentModel.CancelEventArgs e){e.Cancel=!Confirm();if(!e.Cancel){recoveryTimer.Stop();ClearRecovery();recovery.Dispose();StopPlayback();midi?.Dispose();}}
@@ -181,7 +186,7 @@ public partial class MainWindow : Window {
  b.SetResourceReference(Control.ForegroundProperty,"TextBrush");
  b.SetResourceReference(Control.BackgroundProperty,"ButtonBrush");
  b.Content=FigureIcon(d,rest);
- b.Click+=(_,_)=>{duration=d;restMode=rest;RefreshFigures();Draw();};
+ b.Click+=(_,_)=>{duration=d;restMode=rest;RefreshFigures();ClearGhost();RefreshEditorStatus();};
  figureButtons.Add((b,d,rest));FigurePalette.Children.Add(b);
  }}
  RefreshFigures();
