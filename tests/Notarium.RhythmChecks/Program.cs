@@ -291,3 +291,22 @@ ScoreEdits.DeleteStaff(staffRemovalScore,0);
 Check(staffRemovalScore.StaffCount==1&&staffRemovalScore.Clef=="Fa"&&staffRemovalScore.Instrument==3&&staffRemovalScore.Notes[0].StaffIndex==0,"preserve remaining staff identity");
 bool lastStaffProtected=false;try{ScoreEdits.DeleteStaff(staffRemovalScore,0);}catch(ArgumentOutOfRangeException){lastStaffProtected=true;}
 Check(lastStaffProtected&&staffRemovalScore.Notes.Count==1,"protect last staff");
+
+// Regression: all supported direct-entry ratios occupy exactly the normal duration.
+foreach(var ratio in new[]{(2,3),(3,2),(4,3),(5,4),(6,4),(7,4),(8,6),(9,8)}){
+ var irregularAudit=new Score{Notes=Enumerable.Range(0,ratio.Item1).Select(i=>new Note(i,16,TupletActual:ratio.Item1,TupletNormal:ratio.Item2,TupletGroup:"audit",Measure:0)).ToList()};
+ ScoreValidation.Validate(irregularAudit);
+ var timelineAudit=VoiceTimeline.Build(irregularAudit);
+ Check(Math.Abs(timelineAudit.Sum(e=>e.Duration)-16m*ratio.Item2)<MeasureLayout.Epsilon,$"tuplet {ratio.Item1}:{ratio.Item2} duration");
+ Check(Math.Abs(timelineAudit.Last().Start+timelineAudit.Last().Duration-16m*ratio.Item2)<MeasureLayout.Epsilon,$"tuplet {ratio.Item1}:{ratio.Item2} endpoint");
+ var restoredIrregular=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(irregularAudit))!;
+ Check(restoredIrregular.Notes.All(n=>n.TupletActual==ratio.Item1&&n.TupletNormal==ratio.Item2),$"tuplet {ratio.Item1}:{ratio.Item2} persistence");
+}
+var scopedTupletAudit=new Score{Notes=new(){new Note(0,8,TupletActual:3,TupletNormal:2,TupletGroup:"same",Measure:0),new Note(1,8,TupletActual:3,TupletNormal:2,TupletGroup:"same",Measure:0),new Note(2,8,TupletActual:3,TupletNormal:2,TupletGroup:"same",Measure:0),new Note(0,8,TupletActual:3,TupletNormal:2,TupletGroup:"same",Measure:1)}};
+Check(ScoreEdits.DeletionSet(scopedTupletAudit,new[]{0}).SequenceEqual(new[]{0,1,2}),"tuplet deletion stays within measure");
+foreach(int voiceAudit in Enumerable.Range(1,4)){
+ var chordAudit=new Score{Notes=new(){new Note(0,4,Chord:new[]{2,4,6},Voice:voiceAudit,Measure:0)}};
+ ScoreValidation.Validate(chordAudit);
+ Check(VoiceTimeline.Build(chordAudit).Single().Duration==64m,$"chord voice {voiceAudit} consumes one duration");
+ Check(PitchRules.Resolve(chordAudit,MeasureLayout.Measures(chordAudit))[0].Count==4,$"chord voice {voiceAudit} resolves all pitches");
+}
