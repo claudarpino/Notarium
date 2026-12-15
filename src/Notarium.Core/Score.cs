@@ -41,7 +41,9 @@ public sealed class Score {
  public Dictionary<int,int> KeyChanges {get;set;}=new();
  public Dictionary<int,int> TempoChanges {get;set;}=new();
  public int KeyAt(int measure)=>KeyChanges.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>(int?)v.Value).FirstOrDefault()??Key;
- public int TempoAt(int measure)=>TempoChanges.Where(v=>v.Key<=measure).OrderByDescending(v=>v.Key).Select(v=>(int?)v.Value).FirstOrDefault()??Tempo;
+ public Dictionary<int,SortedDictionary<decimal,int>> InternalTempoChanges {get;set;}=new();
+ public int TempoAt(int measure){int start=TempoChanges.Keys.Where(k=>k<=measure).DefaultIfEmpty(-1).Max();int internalMeasure=InternalTempoChanges.Where(v=>v.Key<measure&&v.Value.Count>0).Select(v=>v.Key).DefaultIfEmpty(-1).Max();return internalMeasure>=0&&internalMeasure>=start?InternalTempoChanges[internalMeasure].Last().Value:start>=0?TempoChanges[start]:Tempo;}
+ public IEnumerable<KeyValuePair<decimal,int>> TemposInside(int measure)=>InternalTempoChanges.TryGetValue(measure,out var changes)?changes:Enumerable.Empty<KeyValuePair<decimal,int>>();
  public int Tempo {get;set;}=120;
  public string Clef {get;set;}="Sol";
  public int Numerator {get;set;}=4;

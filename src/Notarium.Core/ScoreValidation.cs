@@ -3,6 +3,7 @@ public static class ScoreValidation {
  static readonly int[] Durations={1,2,4,8,16,32,64};
  public static void Validate(Score s){
  if(s.Staves==null||s.Staves.Count>15||s.Staves.Any(p=>p==null||p.Kind is not ("Standard" or "GuitarTab" or "BassTab" or "Drums")||!ClefRules.IsValid(p.Clef)||p.Program<0||p.Program>127))throw new InvalidDataException("Pentagramas inválidos.");
+ if(s.InternalTempoChanges==null||s.InternalTempoChanges.Any(v=>v.Key<0||v.Key>10000||v.Value==null||v.Value.Any(t=>t.Key<=0||t.Key>=s.CapacityAt(v.Key)||t.Value<20||t.Value>400)))throw new InvalidDataException("Cambios internos de tempo inválidos.");
  if(s.Numerator<1||s.Numerator>32||!Durations.Contains(s.Denominator)||s.PickupTicks<0||s.PickupTicks>=s.Capacity||Math.Abs((long)s.Key)>7||s.Tempo<20||s.Tempo>400||s.Instrument<0||s.Instrument>127||!ClefRules.IsValid(s.Clef)||s.MinimumMeasures<0||s.MinimumMeasures>10001||s.ConfirmedSystems<1||s.ConfirmedSystems>10001||s.MeasuresPerSystem<0||s.MeasuresPerSystem>8)throw new InvalidDataException("Configuración inválida.");
  if(s.KeyChanges==null||s.TempoChanges==null||s.KeyChanges.Any(v=>v.Key<0||v.Key>10000||v.Value< -7||v.Value>7)||s.TempoChanges.Any(v=>v.Key<0||v.Key>10000||v.Value<20||v.Value>400))throw new InvalidDataException("Armaduras o tempos dinámicos inválidos.");
  if(s.ClefChanges==null||s.ClefChanges.Any(v=>v.Key<0||v.Key>=s.StaffCount||v.Value==null||v.Value.Any(c=>c.Key<0||c.Key>10000||!ClefRules.IsValid(c.Value))))throw new InvalidDataException("Cambios de clave inválidos.");

@@ -5,7 +5,7 @@ public sealed class PlaybackTempo {
  public decimal TotalTicks {get;}
  public PlaybackTempo(Score score,IEnumerable<int> order){
  var segments=new List<Segment>();decimal tick=0;double ms=0;
- foreach(int m in order){int bpm=score.TempoAt(m);if(segments.Count==0||segments[^1].Bpm!=bpm)segments.Add(new(tick,ms,bpm));decimal length=score.CapacityAt(m);ms+=(double)length*60000/(bpm*64);tick+=length;}
+ foreach(int m in order){int bpm=score.TempoAt(m);if(segments.Count==0||segments[^1].Bpm!=bpm)segments.Add(new(tick,ms,bpm));decimal length=score.CapacityAt(m),local=0;foreach(var change in score.TemposInside(m)){if(change.Key<=0||change.Key>=length)continue;ms+=(double)(change.Key-local)*60000/(bpm*64);local=change.Key;bpm=change.Value;if(segments[^1].Bpm!=bpm)segments.Add(new(tick+local,ms,bpm));}ms+=(double)(length-local)*60000/(bpm*64);tick+=length;}
  if(segments.Count==0)segments.Add(new(0,0,score.Tempo));
  Segments=segments;TotalTicks=tick;
  }
