@@ -89,5 +89,5 @@ public partial class MainWindow {
  var item=new MenuItem{Header=(marks.Contains(i+1)?"Quitar ":"Insertar ")+(page?"salto de página":"salto de línea")+" después de esta barra",IsEnabled=i+1<AvailableMeasures};
  item.Click+=(_,_)=>ToggleLayoutBreak(i,page);menu.Items.Add(item);
  }
- menu.Items.Add(new Separator());var remove=new MenuItem{Header="Eliminar compás anterior a esta barra"};remove.Click+=(_,_)=>RemoveMeasureFromSystem(i);menu.Items.Add(remove);menu.IsOpen=true;return true;}
+ menu.Items.Add(new Separator());var remove=new MenuItem{Header="Eliminar compás anterior a esta barra"};remove.Click+=(_,_)=>RemoveMeasureFromSystem(i);menu.Items.Add(remove);AddDeleteSystemItem(menu,i);menu.IsOpen=true;return true;}
 }
