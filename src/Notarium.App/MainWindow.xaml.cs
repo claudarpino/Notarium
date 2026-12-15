@@ -45,9 +45,13 @@ public partial class MainWindow : Window {
  insertMeasurePick=false;Draw();Status.Text=$"Línea {row+1}: {count+1} compases.";
  }
  double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount; int reusedSystemCount;
- sealed record CachedSystem(UIElement[] Visuals,(int Index,double X,double Y)[] Hits,(int Index,double Left,double Right,double Top,int Staff)[] Measures,(int Index,double X,double Top)[] Bars,Dictionary<int,double> Natural,Dictionary<int,List<UIElement>> BarElements,int Incomplete,int Overflow,string SelectionKey);
+ sealed record CachedSystem(UIElement[] Visuals,(int Index,double X,double Y)[] Hits,(int Index,double Left,double Right,double Top,int Staff)[] Measures,(int Index,double X,double Top)[] Bars,Dictionary<int,double> Natural,Dictionary<int,List<UIElement>> BarElements,int Incomplete,int Overflow,string SelectionKey,string RenderKey);
  readonly Dictionary<int,CachedSystem> systemRenderCache=new();
- string? cachedScoreState; bool cachedDark;
+ bool cachedDark; Score? cachedScore;
+ // Include every local input to the system renderer; global overlays are regenerated separately.
+ string SystemRenderKey(int row,int[] rowMeasures,List<List<int>> measures,double[] demands,bool adaptive){
+ return JsonSerializer.Serialize(new{adaptive,drawingPolyphonic,score.GrandStaff,score.Staves,score.StaffCount,score.PickupTicks,Origin=SystemOrigin(row),Top=StaffTop(row),Offsets=Enumerable.Range(0,score.StaffCount).Select(st=>StaffOffset(row,st)).ToArray(),Measures=rowMeasures.Select(m=>new{Index=m,Key=score.KeyAt(m),PreviousKey=score.KeyAt(Math.Max(0,m-1)),Meter=score.MeterAt(m),MeterChange=score.MeterChanges.ContainsKey(m),Capacity=score.CapacityAt(m),Tempo=score.TempoAt(m),TempoChange=score.TempoChanges.ContainsKey(m),BarOffset=score.BarOffsets.GetValueOrDefault(m),BarStyle=score.BarStyles.GetValueOrDefault(m),Ending=score.Endings.GetValueOrDefault(m),Repeat=score.RepeatCounts.GetValueOrDefault(m),Demand=adaptive?demands[m]:0, Clefs=Enumerable.Range(0,score.StaffCount).Select(st=>new{Current=score.ClefAt(st,m),Previous=score.ClefAt(st,Math.Max(0,m-1))}).ToArray(),Notes=m<measures.Count?measures[m].Select(i=>new{Index=i,Note=score.Notes[i],Event=engravingEvents[i],Beam=beamMembers.Contains(i)}).ToArray():null}).ToArray()});
+ }
  void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nSistemas reutilizados: {reusedSystemCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
  void RefreshEditorStatus(){Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");}
  // Draw static notation directly, keeping interactive WPF elements separate.
@@ -70,8 +74,8 @@ public partial class MainWindow : Window {
  }
  void Draw(){
  var renderClock=System.Diagnostics.Stopwatch.StartNew();
- reusedSystemCount=0;string? currentState=printingVoices?null:Snapshot();
- if(printingVoices||cachedDark!=dark||cachedScoreState!=currentState){systemRenderCache.Clear();cachedScoreState=currentState;cachedDark=dark;}
+ reusedSystemCount=0;
+ if(printingVoices||cachedDark!=dark||!ReferenceEquals(cachedScore,score)){systemRenderCache.Clear();cachedScore=score;cachedDark=dark;}
  Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  directDrawing=!printingVoices;drawingPens.Clear();
@@ -79,9 +83,10 @@ public partial class MainWindow : Window {
  for(int row=0;row<rows;row++){
  FlushDirectDrawing();
  var rowSet=systems[row].ToHashSet();
+ string renderKey=printingVoices?string.Empty:SystemRenderKey(row,systems[row],measures,demands,adaptive);
  bool InRow(int index)=>engravingEvents.TryGetValue(index,out var ev)&&rowSet.Contains(ev.Measure);
  string selectionKey=$"{(InRow(selected)?selected:-1)}:{(InRow(dragIndex)?dragIndex:-1)}:{(InRow(playing)?playing:-1)}:{string.Join(",",multi.Where(InRow).OrderBy(i=>i))}";
- if(!printingVoices&&systemRenderCache.TryGetValue(row,out var cached)&&cached.SelectionKey==selectionKey){
+ if(!printingVoices&&systemRenderCache.TryGetValue(row,out var cached)&&cached.SelectionKey==selectionKey&&cached.RenderKey==renderKey){
  foreach(var visual in cached.Visuals)Staff.Children.Add(visual);
  hits.AddRange(cached.Hits);measureHits.AddRange(cached.Measures);barHits.AddRange(cached.Bars);
  foreach(var entry in cached.Natural)naturalBarPositions[entry.Key]=entry.Value;
@@ -148,8 +153,8 @@ public partial class MainWindow : Window {
  }
  }
  FlushDirectDrawing();
- if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Staff.Children.Cast<UIElement>().Skip(rowVisualStart).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),naturalBarPositions.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),barVisuals.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey);
- }FlushDirectDrawing();directDrawing=false;DrawLegatoCurves();BuildHitIndex();directDrawing=!printingVoices;DrawBeams();DrawTuplets();
+ if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Staff.Children.Cast<UIElement>().Skip(rowVisualStart).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),naturalBarPositions.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),barVisuals.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey,renderKey);
+ }foreach(int obsolete in systemRenderCache.Keys.Where(k=>k>=rows).ToArray())systemRenderCache.Remove(obsolete);FlushDirectDrawing();directDrawing=false;DrawLegatoCurves();BuildHitIndex();directDrawing=!printingVoices;DrawBeams();DrawTuplets();
  }finally{FlushDirectDrawing();directDrawing=false;drawingPens.Clear();}
  RefreshEditorStatus();DrawPendingTuplet();
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
