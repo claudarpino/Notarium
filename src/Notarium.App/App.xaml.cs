@@ -9,7 +9,7 @@ public partial class App : Application {
  if(!string.Equals(Path.GetExtension(file),".notarium",StringComparison.OrdinalIgnoreCase))return;
  StartupUri=null;
  var window=new MainWindow();MainWindow=window;
- window.Loaded+=(_,_)=>window.OpenScorePath(file);
+ window.Loaded+=(_,_)=>window.Dispatcher.BeginInvoke(new Action(()=>window.OpenScorePath(Path.GetFullPath(file))));
  window.Show();
  }
 }
