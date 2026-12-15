@@ -318,3 +318,13 @@ var voiceCollisionManual=EngravingLayout.ManualPositions(voiceCollisionAudit,voi
 var voiceCollisionXs=EngravingLayout.SeparateVoicePositions(voiceCollisionAudit,voiceCollisionIds,voiceCollisionManual,voiceCollisionEvents,0,200);
 Check(voiceCollisionXs.OrderBy(x=>x).Zip(voiceCollisionXs.OrderBy(x=>x).Skip(1),(a,b)=>b-a).All(d=>d>=14),"four simultaneous manual chords separate");
 Check(voiceCollisionAudit.Notes.All(n=>n.Horizontal==.25&&n.Ticks==64),"collision correction preserves saved placement and rhythm");
+
+var internalTempoAudit=new Score{Numerator=3,Denominator=8,Tempo=72,InternalTempoChanges=new(){[104]=new(){[48m]=66,[64m]=60,[80m]=48}}};
+ScoreValidation.Validate(internalTempoAudit);
+var internalClock=new PlaybackTempo(internalTempoAudit,new[]{104,105});
+Check(internalClock.Segments.Select(s=>s.Bpm).SequenceEqual(new[]{72,66,60,48}),"intra-measure tempo progression");
+Check(internalClock.Segments.Select(s=>s.Tick).SequenceEqual(new[]{0m,48m,64m,80m}),"intra-measure tempo offsets");
+Check(internalTempoAudit.TempoAt(105)==48,"intra-measure final tempo carries forward");
+Check(Math.Abs(internalClock.TickAt(internalClock.MillisecondsAt(73m))-73m)<0.001m,"intra-measure pause resume timing");
+var internalSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(internalTempoAudit))!;
+Check(internalSaved.InternalTempoChanges[104][64m]==60,"intra-measure tempo persistence");
