@@ -54,7 +54,25 @@ public partial class MainWindow {
  foreach(var d in ClefRules.All){var item=new MenuItem{Header=d.Name};item.Click+=(_,_)=>ChangeWrittenClef(hit.Staff,scope==0?row[0]:scope==1?hit.Index:0,d.Id,scope==0?row[^1]+1:10001);group.Items.Add(item);}
  menu.Items.Add(group);
  }
- menu.IsOpen=true;return true;
+ AddDeleteStaffItem(menu,hit.Staff);menu.IsOpen=true;return true;
+ }
+ void DeleteSelectedStaff(object sender,RoutedEventArgs e)=>DeleteCompleteStaff(StaffSelector.SelectedIndex);
+ void DeleteCompleteStaff(int staff){
+ if(score.StaffCount<=1||staff<0||staff>=score.StaffCount){Status.Text="La partitura debe conservar al menos un pentagrama.";return;}
+ string name=score.Staves[staff].Name;
+ int count=score.Notes.Count(n=>n.StaffIndex==staff);
+ if(MessageBox.Show(this,$"¿Eliminar {name} de toda la partitura, incluyendo sus {count} elementos? Podés deshacer esta acción.","Eliminar pentagrama completo",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+ Remember();ResetEditState();ScoreEdits.DeleteStaff(score,staff);activeStaff=Math.Min(staff,score.StaffCount-1);Sync();Draw();
+ Status.Text="Pentagrama eliminado. Ctrl+Z para deshacer.";
+ }
+ void AddDeleteStaffItem(ContextMenu menu,int staff){
+ var item=new MenuItem{Header="Eliminar pentagrama completo…",IsEnabled=score.StaffCount>1};
+ item.Click+=(_,_)=>DeleteCompleteStaff(staff);menu.Items.Add(new Separator());menu.Items.Add(item);
+ }
+ bool OpenStaffDeleteMenu(Point p){
+ var hit=measureHits.Where(m=>p.X>=22&&p.X<=m.Right&&p.Y>=m.Top-15&&p.Y<=m.Top+55).OrderBy(m=>Math.Abs(p.Y-m.Top-20)).FirstOrDefault();
+ if(hit.Right<=hit.Left)return false;
+ var menu=new ContextMenu();AddDeleteStaffItem(menu,hit.Staff);menu.IsOpen=true;return true;
  }
  void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){SyncClefSelector();}SyncStaffInstrument(); }
  int ChannelFor(Note n){if(StaffKind(n.StaffIndex)=="Drums")return 9;if(score.StaffCount==1)return n.Voice-1;int ch=n.StaffIndex;return ch>=9?ch+1:ch;}
