@@ -60,12 +60,12 @@ public partial class MainWindow : Window {
  DrawingGroup? group=null;DrawingContext? context=null;int insertion=0;
  void Flush(){if(context==null)return;context.Close();context=null;var host=new ScoreDrawingHost(group!);Staff.Children.Insert(insertion,host);group=null;}
  foreach(var element in original){
- if(protectedElements.Contains(element)||element is not System.Windows.Shapes.Shape shape||shape.Opacity!=1||shape is not (Line or Ellipse or Rectangle)){Flush();continue;}
+ if(protectedElements.Contains(element)||element is not System.Windows.Shapes.Shape shape||shape.Opacity!=1||shape is not (System.Windows.Shapes.Line or Ellipse or Rectangle)){Flush();continue;}
  double x=Canvas.GetLeft(shape),y=Canvas.GetTop(shape);if(double.IsNaN(x))x=0;if(double.IsNaN(y))y=0;
- if(shape is not Line&&(!double.IsFinite(shape.Width)||!double.IsFinite(shape.Height)||shape.StrokeDashArray?.Count>0)){Flush();continue;}
+ if(shape is not System.Windows.Shapes.Line&&(!double.IsFinite(shape.Width)||!double.IsFinite(shape.Height)||shape.StrokeDashArray?.Count>0)){Flush();continue;}
  if(context==null){insertion=Staff.Children.IndexOf(element);group=new DrawingGroup();context=group.Open();}
  Pen? pen=shape.Stroke==null?null:new Pen(shape.Stroke,shape.StrokeThickness);
- if(shape is Line line)context.DrawLine(pen??new Pen(Brushes.Transparent,0),new Point(line.X1,line.Y1),new Point(line.X2,line.Y2));
+ if(shape is System.Windows.Shapes.Line line)context.DrawLine(pen??new Pen(Brushes.Transparent,0),new Point(line.X1,line.Y1),new Point(line.X2,line.Y2));
  else if(shape is Ellipse)context.DrawEllipse(shape.Fill,pen,new Point(x+shape.Width/2,y+shape.Height/2),shape.Width/2,shape.Height/2);
  else if(shape is Rectangle rect)context.DrawRoundedRectangle(rect.Fill,pen,new Rect(x,y,rect.Width,rect.Height),rect.RadiusX,rect.RadiusY);
  Staff.Children.Remove(element);
