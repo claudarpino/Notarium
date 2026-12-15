@@ -1,5 +1,5 @@
 #define AppName "Calderón Studio"
-#define AppVersion "1.1.1"
+#define AppVersion "1.1.2"
 [Setup]
 AppId=Notarium.Desktop
 AppName={#AppName}
@@ -13,7 +13,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\setup
-OutputBaseFilename=Calderon-Studio-1.1.1-Setup-win-x64
+OutputBaseFilename=Calderon-Studio-1.1.2-Setup-win-x64
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern

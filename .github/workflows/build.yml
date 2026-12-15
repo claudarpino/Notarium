@@ -33,21 +33,21 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           }
           & $iscc installer/Notarium.iss
-          if ($LASTEXITCODE -ne 0 -or !(Test-Path setup/Calderon-Studio-1.1.1-Setup-win-x64.exe)) { throw 'Setup compilation failed' }
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path setup/Calderon-Studio-1.1.2-Setup-win-x64.exe)) { throw 'Setup compilation failed' }
       - name: Smoke test installation and removal
         shell: pwsh
         run: ./scripts/Test-NotariumSetup.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: Calderon-Studio-1.1.1-win-x64
+          name: Calderon-Studio-1.1.2-win-x64
           path: publish/
       - uses: actions/upload-artifact@v4
         with:
-          name: Calderon-Studio-1.1.1-Setup-win-x64
-          path: setup/Calderon-Studio-1.1.1-Setup-win-x64.exe
+          name: Calderon-Studio-1.1.2-Setup-win-x64
+          path: setup/Calderon-Studio-1.1.2-Setup-win-x64.exe
 
   release:
-    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Notarium 1.1.1'
+    if: github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release Calderon Studio 1.1.2'
     needs: build
     runs-on: windows-latest
     permissions:
@@ -55,11 +55,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Calderon-Studio-1.1.1-win-x64
+          name: Calderon-Studio-1.1.2-win-x64
           path: package
       - uses: actions/download-artifact@v4
         with:
-          name: Calderon-Studio-1.1.1-Setup-win-x64
+          name: Calderon-Studio-1.1.2-Setup-win-x64
           path: setup
       - name: Validate and publish the Windows release
         shell: pwsh
@@ -68,20 +68,20 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $app = Get-Item package/Notarium.App.dll
-          if ($app.VersionInfo.FileVersion -ne '1.1.1.0') { throw 'Unexpected application version' }
+          if ($app.VersionInfo.FileVersion -ne '1.1.2.0') { throw 'Unexpected application version' }
           $proc = Start-Process (Resolve-Path package/Notarium.App.exe) -PassThru
           if (!$proc.WaitForInputIdle(20000)) { throw 'Editor failed to initialize' }
           for ($i = 0; $i -lt 120; $i++) {
             $proc.Refresh()
             if ($proc.HasExited) { throw "Editor exited during startup: $($proc.ExitCode)" }
-            if ($proc.MainWindowTitle -eq 'Calderón Studio 1.1.1') { break }
+            if ($proc.MainWindowTitle -eq 'Calderón Studio 1.1.2') { break }
             Start-Sleep -Milliseconds 250
           }
-          if ($proc.MainWindowTitle -ne 'Calderón Studio 1.1.1') { throw "Unexpected release window title: [$($proc.MainWindowTitle)]" }
+          if ($proc.MainWindowTitle -ne 'Calderón Studio 1.1.2') { throw "Unexpected release window title: [$($proc.MainWindowTitle)]" }
           if (!$proc.CloseMainWindow() -or !$proc.WaitForExit(15000) -or $proc.ExitCode -ne 0) { throw 'Editor failed to close' }
-          Compress-Archive -Path package/* -DestinationPath Calderon-Studio-1.1.1-win-x64.zip
-          $digest = (Get-FileHash Calderon-Studio-1.1.1-win-x64.zip).Hash
-          $setup = 'setup/Calderon-Studio-1.1.1-Setup-win-x64.exe'
+          Compress-Archive -Path package/* -DestinationPath Calderon-Studio-1.1.2-win-x64.zip
+          $digest = (Get-FileHash Calderon-Studio-1.1.2-win-x64.zip).Hash
+          $setup = 'setup/Calderon-Studio-1.1.2-Setup-win-x64.exe'
           $setupDigest = (Get-FileHash $setup).Hash
-          gh release create v1.1.1 Calderon-Studio-1.1.1-win-x64.zip $setup --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Calderón Studio 1.1.1 para Windows' --notes "Editor de partituras offline para Windows x64. Descargá Setup.exe para instalar o el ZIP para ejecutar sin instalar. Cabecera editorial e instalador en español. SHA-256 ZIP: $digest. SHA-256 Setup: $setupDigest"
+          gh release create v1.1.2 Calderon-Studio-1.1.2-win-x64.zip $setup --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title 'Calderón Studio 1.1.2 para Windows' --notes "Editor de partituras offline para Windows x64. Descargá Setup.exe para instalar o el ZIP para ejecutar sin instalar. Cabecera editorial e instalador en español. SHA-256 ZIP: $digest. SHA-256 Setup: $setupDigest"
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
