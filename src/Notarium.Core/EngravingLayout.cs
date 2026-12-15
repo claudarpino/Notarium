@@ -90,6 +90,22 @@ public static class EngravingLayout {
  for(int i=0;i<times.Length;i++){double desired=lo+(double)Math.Clamp(times[i]/Math.Max(1,capacity),0,1)*span;double lower=i==0?lo:result[times[i-1]]+gap;double upper=Math.Max(lower,hi-(times.Length-1-i)*gap);result[times[i]]=Math.Clamp(desired,lower,upper);}
  return result;
  }
+ // Resolve simultaneous voice collisions after manual positioning, without modifying saved coordinates.
+ public static double[] SeparateVoicePositions(Score score,IReadOnlyList<int> ids,double[] positions,IReadOnlyDictionary<int,VoiceEvent> events,double left,double right){
+ var xs=(double[])positions.Clone();double lo=left+7,hi=Math.Max(lo,right-7);
+ foreach(var cluster in Enumerable.Range(0,ids.Count).Where(j=>events.ContainsKey(ids[j])).GroupBy(j=>{var e=events[ids[j]];return(e.Measure,e.Staff,e.Start);})){
+ var occupied=new List<(double X,int Low,int High,int Voice)>();
+ foreach(int j in cluster.OrderBy(j=>events[ids[j]].Voice)){
+ var n=score.Notes[ids[j]];if(n.Rest)continue;
+ var steps=(n.Chord??Array.Empty<int>()).Select(v=>n.Step+v).Append(n.Step).ToArray();
+ if(score.Staves.Count>n.StaffIndex&&InstrumentRules.IsTab(score.Staves[n.StaffIndex].Kind))steps=new[]{n.TabString*2};
+ else if(score.Staves.Count>n.StaffIndex&&score.Staves[n.StaffIndex].Kind=="Drums")steps=new[]{InstrumentRules.DrumStep(n.DrumPitch)};
+ int low=steps.Min(),high=steps.Max();if(n.Duration!=1){if(n.StemDirection==1||n.StemDirection==0&&n.Voice==1)high+=7;else low-=7;}
+ bool Free(double x)=>occupied.All(o=>o.Voice==n.Voice||Math.Abs(o.X-x)>=14||low>o.High+1||high<o.Low-1);
+ double original=xs[j];if(!Free(original)){for(int k=1;k<=8;k++){double a=original+k*14,b=original-k*14;if(a<=hi&&Free(a)){xs[j]=a;break;}if(b>=lo&&Free(b)){xs[j]=b;break;}}}
+ occupied.Add((xs[j],low,high,n.Voice));
+ }}return xs;
+ }
  public static Dictionary<int,double> HeadOffsets(Score score,IEnumerable<VoiceEvent> events){
  var result=new Dictionary<int,double>();
  foreach(var cluster in events.GroupBy(e=>(e.Measure,e.Staff,e.Start))){

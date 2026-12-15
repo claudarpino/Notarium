@@ -310,3 +310,11 @@ foreach(int voiceAudit in Enumerable.Range(1,4)){
  Check(VoiceTimeline.Build(chordAudit).Single().Duration==64m,$"chord voice {voiceAudit} consumes one duration");
  Check(PitchRules.Resolve(chordAudit,MeasureLayout.Measures(chordAudit))[0].Count==4,$"chord voice {voiceAudit} resolves all pitches");
 }
+
+var voiceCollisionAudit=new Score{Notes=Enumerable.Range(1,4).Select(v=>new Note(4,4,Chord:new[]{2,4},Voice:v,Measure:0,Horizontal:.25)).ToList()};
+var voiceCollisionEvents=VoiceTimeline.Build(voiceCollisionAudit).ToDictionary(e=>e.Index);
+var voiceCollisionIds=new[]{0,1,2,3};
+var voiceCollisionManual=EngravingLayout.ManualPositions(voiceCollisionAudit,voiceCollisionIds,new[]{50d,50d,50d,50d},0,200);
+var voiceCollisionXs=EngravingLayout.SeparateVoicePositions(voiceCollisionAudit,voiceCollisionIds,voiceCollisionManual,voiceCollisionEvents,0,200);
+Check(voiceCollisionXs.OrderBy(x=>x).Zip(voiceCollisionXs.OrderBy(x=>x).Skip(1),(a,b)=>b-a).All(d=>d>=14),"four simultaneous manual chords separate");
+Check(voiceCollisionAudit.Notes.All(n=>n.Horizontal==.25&&n.Ticks==64),"collision correction preserves saved placement and rhythm");
