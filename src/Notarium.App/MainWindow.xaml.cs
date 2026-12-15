@@ -46,6 +46,21 @@ public partial class MainWindow : Window {
  insertMeasurePick=false;Draw();Status.Text=$"Línea {row+1}: {count+1} compases.";
  }
  double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount; int reusedSystemCount;
+ readonly List<(UIElement Element,int Page,int Order)> virtualElements=new();
+ int activePageCount; bool updatingVirtualPages;
+ void QueueVirtualPages(){if(printingVoices||updatingVirtualPages||ScoreScroll==null||!IsLoaded)return;UpdateVirtualPages();}
+ void ScoreScrollChanged(object sender,ScrollChangedEventArgs e){if(e.VerticalChange!=0||e.ViewportHeightChange!=0||e.ExtentHeightChange!=0)QueueVirtualPages();}
+ void UpdateVirtualPages(){if(virtualElements.Count==0||printingVoices||updatingVirtualPages||ScoreScroll.ViewportHeight<=0)return;
+ updatingVirtualPages=true;try{
+ double scale=StaffScale.ScaleY*PaperScale.ScaleY;if(scale<=0)return;
+ double stride=(PageLayout.A4Height+PageLayout.EditorGap)/PageLayout.EditorScale(SystemHeight);
+ int first=Math.Clamp((int)Math.Floor(Math.Max(0,ScoreScroll.VerticalOffset-16)/scale/stride)-1,0,editorPageCount-1),last=Math.Clamp((int)Math.Floor((ScoreScroll.VerticalOffset+ScoreScroll.ViewportHeight)/scale/stride)+1,0,editorPageCount-1);
+ activePageCount=last-first+1;
+ foreach(var item in virtualElements)if(item.Page<first||item.Page>last)Staff.Children.Remove(item.Element);
+ int insertion=0;foreach(var item in virtualElements){if(item.Page<first||item.Page>last)continue;if(!Staff.Children.Contains(item.Element))Staff.Children.Insert(insertion,item.Element);insertion++;}
+ lastVisualCount=Staff.Children.Count;UpdateRenderDiagnostics();
+ }finally{updatingVirtualPages=false;}}
+ void TrackVirtualElements(int start,int page){if(printingVoices)return;for(int i=start;i<Staff.Children.Count;i++)virtualElements.Add((Staff.Children[i],page,virtualElements.Count));}
  sealed record CachedSystem(UIElement[] Visuals,(int Index,double X,double Y)[] Hits,(int Index,double Left,double Right,double Top,int Staff)[] Measures,(int Index,double X,double Top)[] Bars,Dictionary<int,double> Natural,Dictionary<int,List<UIElement>> BarElements,int Incomplete,int Overflow,string SelectionKey,string RenderKey);
  readonly Dictionary<int,CachedSystem> systemRenderCache=new();
  bool cachedDark; Score? cachedScore;
@@ -53,7 +68,7 @@ public partial class MainWindow : Window {
  string SystemRenderKey(int row,int[] rowMeasures,List<List<int>> measures,double[] demands,bool adaptive){
  return JsonSerializer.Serialize(new{adaptive,drawingPolyphonic,score.GrandStaff,score.Staves,score.StaffCount,score.PickupTicks,Origin=SystemOrigin(row),Top=StaffTop(row),Offsets=Enumerable.Range(0,score.StaffCount).Select(st=>StaffOffset(row,st)).ToArray(),Measures=rowMeasures.Select(m=>new{Index=m,Key=score.KeyAt(m),PreviousKey=score.KeyAt(Math.Max(0,m-1)),Meter=score.MeterAt(m),MeterChange=score.MeterChanges.ContainsKey(m),Capacity=score.CapacityAt(m),Tempo=score.TempoAt(m),TempoChange=score.TempoChanges.ContainsKey(m),BarOffset=score.BarOffsets.GetValueOrDefault(m),BarStyle=score.BarStyles.GetValueOrDefault(m),Ending=score.Endings.GetValueOrDefault(m),Repeat=score.RepeatCounts.GetValueOrDefault(m),Demand=adaptive?demands[m]:0, Clefs=Enumerable.Range(0,score.StaffCount).Select(st=>new{Current=score.ClefAt(st,m),Previous=score.ClefAt(st,Math.Max(0,m-1))}).ToArray(),Notes=m<measures.Count?measures[m].Select(i=>new{Index=i,Note=score.Notes[i],Event=engravingEvents[i],Beam=beamMembers.Contains(i)}).ToArray():null}).ToArray()});
  }
- void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nSistemas reutilizados: {reusedSystemCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
+ void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nSistemas reutilizados: {reusedSystemCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nPáginas activas: {activePageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
  void RefreshEditorStatus(){Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");}
  // Draw static notation directly, keeping interactive WPF elements separate.
  sealed class ScoreDrawingHost : FrameworkElement {
@@ -77,7 +92,7 @@ public partial class MainWindow : Window {
  var renderClock=System.Diagnostics.Stopwatch.StartNew();
  reusedSystemCount=0;
  if(printingVoices||cachedDark!=dark||!ReferenceEquals(cachedScore,score)){systemRenderCache.Clear();cachedScore=score;cachedDark=dark;}
- Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
+ virtualElements.Clear();activePageCount=0;Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  directDrawing=!printingVoices;drawingPens.Clear();
  try{
@@ -92,7 +107,7 @@ public partial class MainWindow : Window {
  hits.AddRange(cached.Hits);measureHits.AddRange(cached.Measures);barHits.AddRange(cached.Bars);
  foreach(var entry in cached.Natural)naturalBarPositions[entry.Key]=entry.Value;
  foreach(var entry in cached.BarElements){barVisuals[entry.Key]=entry.Value;foreach(var visual in entry.Value)visual.Opacity=1;}
- incomplete+=cached.Incomplete;overflow+=cached.Overflow;reusedSystemCount++;continue;
+ incomplete+=cached.Incomplete;overflow+=cached.Overflow;reusedSystemCount++;TrackVirtualElements(Staff.Children.Count-cached.Visuals.Length,rowPageIndices[row]);continue;
  }
  int rowVisualStart=Staff.Children.Count,rowHitStart=hits.Count,rowMeasureStart=measureHits.Count,rowBarStart=barHits.Count,rowIncomplete=incomplete,rowOverflow=overflow;
  for(int staff=0;staff<score.StaffCount;staff++){
@@ -154,13 +169,14 @@ public partial class MainWindow : Window {
  }
  }
  FlushDirectDrawing();
+ TrackVirtualElements(rowVisualStart,rowPageIndices[row]);
  if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Staff.Children.Cast<UIElement>().Skip(rowVisualStart).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),naturalBarPositions.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),barVisuals.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey,renderKey);
  }foreach(int obsolete in systemRenderCache.Keys.Where(k=>k>=rows).ToArray())systemRenderCache.Remove(obsolete);FlushDirectDrawing();directDrawing=false;DrawLegatoCurves();BuildHitIndex();directDrawing=!printingVoices;DrawBeams();DrawTuplets();
  }finally{FlushDirectDrawing();directDrawing=false;drawingPens.Clear();}
  RefreshEditorStatus();DrawPendingTuplet();
  MeasureInfo.Text=$"{measures.Count} compases usados\n{incomplete} incompletos\n{overflow} con exceso";
  SelectionInfo.Text=selected>=0 && selected<score.Notes.Count?$"Elemento {selected+1}\nFigura 1/{score.Notes[selected].Duration}\n"+(score.Notes[selected].Rest?"Silencio":$"Posición {score.Notes[selected].Step}"):"Sin selección";
- if(!printingVoices){lastDrawMilliseconds=renderClock.Elapsed.TotalMilliseconds;lastVisualCount=Staff.Children.Count;fullDrawCount++;UpdateRenderDiagnostics();}
+ if(!printingVoices){lastDrawMilliseconds=renderClock.Elapsed.TotalMilliseconds;lastVisualCount=Staff.Children.Count;fullDrawCount++;activePageCount=editorPageCount;UpdateVirtualPages();UpdateRenderDiagnostics();}
  }
  int Acc()=>Accidental.SelectedIndex switch{1=>1,2=>-1,3=>2,4=>3,5=>-2,_=>0};
  Note Make(int step)=>new(step,duration,restMode,DotMode.IsChecked==true,Acc(),DoubleDotted:DoubleDotMode.IsChecked==true,Voice:activeVoice,StaffIndex:activeStaff,TabString:activeString,Fret:activeFret,DrumPitch:activeDrum);
@@ -187,7 +203,7 @@ public partial class MainWindow : Window {
  void SaveScore(object s,RoutedEventArgs e)=>Save(false);
  void SaveAs(object s,RoutedEventArgs e)=>Save(true);
  void ClosingWindow(object? s,System.ComponentModel.CancelEventArgs e){e.Cancel=!Confirm();if(!e.Cancel){recoveryTimer.Stop();ClearRecovery();recovery.Dispose();StopPlayback();midi?.Dispose();}}
- void ZoomChanged(object s,RoutedPropertyChangedEventArgs<double> e){if(PaperScale!=null)PaperScale.ScaleX=PaperScale.ScaleY=e.NewValue;}
+ void ZoomChanged(object s,RoutedPropertyChangedEventArgs<double> e){if(PaperScale!=null){PaperScale.ScaleX=PaperScale.ScaleY=e.NewValue;QueueVirtualPages();}}
  void Keys(object s,KeyEventArgs e){if(e.Key==Key.Escape){CancelDirectTuplet();linkMode=0;linkStart=-1;insertMeasurePick=false;barPick=false;dragIndex=-1;dragBar=-1;ClearDragPreview();ClearBarPreview();Staff.ReleaseMouseCapture();multi.Clear();CloseRadial();tupletPick=false;tupletStart=-1;Draw();return;}if(Keyboard.Modifiers==ModifierKeys.Control){if(Keyboard.FocusedElement is TextBox && e.Key is Key.A or Key.C or Key.V)return;switch(e.Key){case Key.A:SelectAllNotes();break;case Key.C:CopyMulti();break;case Key.V:PasteMulti();break;case Key.S:Save(false);break;case Key.O:OpenScore(this,e);break;case Key.N:NewScore(this,e);break;case Key.Z:Undo(this,e);break;case Key.Y:Redo(this,e);break;default:return;}e.Handled=true;}else if(Keyboard.FocusedElement is not TextBox && Keyboard.FocusedElement is not ComboBox){switch(e.Key){case Key.Delete:DeleteSelected(this,e);break;case Key.Up:Move(1);break;case Key.Down:Move(-1);break;default:return;}e.Handled=true;}}
  void Theme(object s,RoutedEventArgs e){ApplyEditorialTheme(!dark);try{var file=ThemePath;System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(file)!);System.IO.File.WriteAllText(file,dark?"dark":"light");}catch(System.IO.IOException){}catch(UnauthorizedAccessException){}}
  string ThemePath=>System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Notarium","theme.txt");
