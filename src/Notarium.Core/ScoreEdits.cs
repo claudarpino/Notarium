@@ -96,8 +96,9 @@ public static class ScoreEdits {
  }
  public static int[] DeletionSet(Score score,IEnumerable<int> selection){
  var ids=selection.Where(i=>i>=0&&i<score.Notes.Count).ToHashSet();
- var groups=ids.Select(i=>score.Notes[i].TupletGroup).OfType<string>().ToHashSet();
- foreach(int i in Enumerable.Range(0,score.Notes.Count))if(score.Notes[i].TupletGroup is string g&&groups.Contains(g))ids.Add(i);
+ var timeline=VoiceTimeline.Build(score);
+ var groups=timeline.Where(e=>ids.Contains(e.Index)&&score.Notes[e.Index].TupletGroup!=null).Select(e=>(e.Staff,e.Voice,e.Measure,score.Notes[e.Index].TupletGroup)).ToHashSet();
+ foreach(var e in timeline)if(groups.Contains((e.Staff,e.Voice,e.Measure,score.Notes[e.Index].TupletGroup)))ids.Add(e.Index);
  return ids.OrderBy(i=>i).ToArray();
  }
  public static void Delete(Score score,IEnumerable<int> selection){
