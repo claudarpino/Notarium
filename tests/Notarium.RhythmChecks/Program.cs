@@ -281,3 +281,13 @@ Check(LegatoRules.CurveRise(5,true)>=6&&LegatoRules.CurveRise(20,true)>=6,"short
 Check(LegatoRules.CurveRise(5,false)>=9&&LegatoRules.CurveRise(20,false)>=9,"short slurs retain visible arc");
 Check(LegatoRules.CurveRise(100,true)>LegatoRules.CurveRise(5,true)&&LegatoRules.CurveRise(1000,true)<=16,"tie curvature scales within bounds");
 Check(LegatoRules.CurveRise(100,false)>LegatoRules.CurveRise(5,false)&&LegatoRules.CurveRise(1000,false)<=24,"slur curvature scales within bounds");
+
+var staffRemovalScore=new Score{Staves=new(){new("Piano 1","Fa",1),new("Piano 2","Sol",2),new("Piano 3","Fa",3)},GrandStaff=false,MinimumMeasures=8,Notes=new(){new Note(2,StaffIndex:0,Measure:0),new Note(3,StaffIndex:1,Measure:3),new Note(4,StaffIndex:2,Measure:7)},ClefChanges=new(){[1]=new(){[2]="Fa"},[2]=new(){[3]="Sol"}}};
+ScoreEdits.DeleteStaff(staffRemovalScore,1);
+Check(staffRemovalScore.StaffCount==2&&staffRemovalScore.Notes.Count==2&&staffRemovalScore.Staves[1].Name=="Piano 3","remove only selected staff");
+Check(staffRemovalScore.Notes[1].StaffIndex==1&&staffRemovalScore.Notes[1].Measure==7&&staffRemovalScore.Notes[1].Step==4,"preserve surviving staff notes and positions");
+Check(staffRemovalScore.ClefChanges.Count==1&&staffRemovalScore.ClefChanges[1][3]=="Sol"&&staffRemovalScore.MinimumMeasures>=8,"remap clefs and preserve measures");
+ScoreEdits.DeleteStaff(staffRemovalScore,0);
+Check(staffRemovalScore.StaffCount==1&&staffRemovalScore.Clef=="Fa"&&staffRemovalScore.Instrument==3&&staffRemovalScore.Notes[0].StaffIndex==0,"preserve remaining staff identity");
+bool lastStaffProtected=false;try{ScoreEdits.DeleteStaff(staffRemovalScore,0);}catch(ArgumentOutOfRangeException){lastStaffProtected=true;}
+Check(lastStaffProtected&&staffRemovalScore.Notes.Count==1,"protect last staff");
