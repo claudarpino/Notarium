@@ -54,7 +54,7 @@ public partial class MainWindow {
  foreach(var d in ClefRules.All){var item=new MenuItem{Header=d.Name};item.Click+=(_,_)=>ChangeWrittenClef(hit.Staff,scope==0?row[0]:scope==1?hit.Index:0,d.Id,scope==0?row[^1]+1:10001);group.Items.Add(item);}
  menu.Items.Add(group);
  }
- AddDeleteStaffItem(menu,hit.Staff);menu.IsOpen=true;return true;
+ AddDeleteStaffItem(menu,hit.Staff);AddDeleteSystemItem(menu,hit.Index);menu.IsOpen=true;return true;
  }
  void DeleteSelectedStaff(object sender,RoutedEventArgs e)=>DeleteCompleteStaff(StaffSelector.SelectedIndex);
  void DeleteCompleteStaff(int staff){
@@ -65,14 +65,25 @@ public partial class MainWindow {
  Remember();ResetEditState();ScoreEdits.DeleteStaff(score,staff);activeStaff=Math.Min(staff,score.StaffCount-1);Sync();Draw();
  Status.Text="Pentagrama eliminado. Ctrl+Z para deshacer.";
  }
+ void AddDeleteSystemItem(ContextMenu menu,int measure){
+ int row=displayedSystems.FindIndex(a=>a.Contains(measure));if(row<0)return;
+ var item=new MenuItem{Header="Eliminar renglón musical completo…",IsEnabled=displayedSystems.Count>1&&!(row==0&&score.PickupTicks>0)};
+ item.Click+=(_,_)=>DeleteDisplayedSystem(row);menu.Items.Add(item);
+ }
+ void DeleteDisplayedSystem(int row){
+ if(row<0||row>=displayedSystems.Count||displayedSystems.Count<=1||row==0&&score.PickupTicks>0)return;
+ var measures=displayedSystems[row].ToArray();var counts=displayedSystems.Select(a=>a.Length).ToArray();
+ if(MessageBox.Show(this,$"¿Eliminar el renglón completo (compases {measures[0]+1}–{measures[^1]+1}) de todos los instrumentos? Podés deshacer esta acción.","Eliminar renglón musical",MessageBoxButton.YesNo,MessageBoxImage.Warning,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+ Remember();ResetEditState();ScoreEdits.DeleteSystem(score,measures,counts,row);Sync();Draw();Status.Text="Renglón eliminado. Ctrl+Z para deshacer.";
+ }
  void AddDeleteStaffItem(ContextMenu menu,int staff){
- var item=new MenuItem{Header="Eliminar pentagrama completo…",IsEnabled=score.StaffCount>1};
+ var item=new MenuItem{Header="Eliminar pentagrama instrumental completo…",IsEnabled=score.StaffCount>1};
  item.Click+=(_,_)=>DeleteCompleteStaff(staff);menu.Items.Add(new Separator());menu.Items.Add(item);
  }
  bool OpenStaffDeleteMenu(Point p){
  var hit=measureHits.Where(m=>p.X>=22&&p.X<=m.Right&&p.Y>=m.Top-15&&p.Y<=m.Top+55).OrderBy(m=>Math.Abs(p.Y-m.Top-20)).FirstOrDefault();
  if(hit.Right<=hit.Left)return false;
- var menu=new ContextMenu();AddDeleteStaffItem(menu,hit.Staff);menu.IsOpen=true;return true;
+ var menu=new ContextMenu();AddDeleteStaffItem(menu,hit.Staff);AddDeleteSystemItem(menu,hit.Index);menu.IsOpen=true;return true;
  }
  void StaffChanged(object s,SelectionChangedEventArgs e){if(StaffSelector==null||StaffSelector.SelectedIndex<0)return;activeStaff=StaffSelector.SelectedIndex;if(Clef!=null){SyncClefSelector();}SyncStaffInstrument(); }
  int ChannelFor(Note n){if(StaffKind(n.StaffIndex)=="Drums")return 9;if(score.StaffCount==1)return n.Voice-1;int ch=n.StaffIndex;return ch>=9?ch+1:ch;}
