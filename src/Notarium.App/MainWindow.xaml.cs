@@ -44,8 +44,11 @@ public partial class MainWindow : Window {
  score.ConfirmedSystems=displayedSystems.Count;
  insertMeasurePick=false;Draw();Status.Text=$"Línea {row+1}: {count+1} compases.";
  }
- double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount;
- void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
+ double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount; int reusedSystemCount;
+ sealed record CachedSystem(UIElement[] Visuals,(int Index,double X,double Y)[] Hits,(int Index,double Left,double Right,double Top,int Staff)[] Measures,(int Index,double X,double Top)[] Bars,Dictionary<int,double> Natural,Dictionary<int,List<UIElement>> BarElements,int Incomplete,int Overflow,string SelectionKey);
+ readonly Dictionary<int,CachedSystem> systemRenderCache=new();
+ string? cachedScoreState; bool cachedDark;
+ void UpdateRenderDiagnostics(){if(RenderDiagnostics!=null)RenderDiagnostics.Text=$"Último dibujo: {lastDrawMilliseconds:F1} ms\nDibujos completos: {fullDrawCount}\nSistemas reutilizados: {reusedSystemCount}\nObjetos gráficos: {lastVisualCount:N0}\nPáginas: {editorPageCount}\nMemoria administrada: {GC.GetTotalMemory(false)/1048576.0:F1} MB";}
  void RefreshEditorStatus(){Status.Text=$"{score.Notes.Count} elementos · {(restMode?"Silencio":"Figura")} 1/{duration} · {score.Clef} · {score.Numerator}/{score.Denominator}"+(dirty?" · Sin guardar":"");}
  // Draw static notation directly, keeping interactive WPF elements separate.
  sealed class ScoreDrawingHost : FrameworkElement {
@@ -67,11 +70,25 @@ public partial class MainWindow : Window {
  }
  void Draw(){
  var renderClock=System.Diagnostics.Stopwatch.StartNew();
+ reusedSystemCount=0;string? currentState=printingVoices?null:Snapshot();
+ if(printingVoices||cachedDark!=dark||cachedScoreState!=currentState){systemRenderCache.Clear();cachedScoreState=currentState;cachedDark=dark;}
  Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  directDrawing=!printingVoices;drawingPens.Clear();
  try{
  for(int row=0;row<rows;row++){
+ FlushDirectDrawing();
+ var rowSet=systems[row].ToHashSet();
+ bool InRow(int index)=>engravingEvents.TryGetValue(index,out var ev)&&rowSet.Contains(ev.Measure);
+ string selectionKey=$"{(InRow(selected)?selected:-1)}:{(InRow(dragIndex)?dragIndex:-1)}:{(InRow(playing)?playing:-1)}:{string.Join(",",multi.Where(InRow).OrderBy(i=>i))}";
+ if(!printingVoices&&systemRenderCache.TryGetValue(row,out var cached)&&cached.SelectionKey==selectionKey){
+ foreach(var visual in cached.Visuals)Staff.Children.Add(visual);
+ hits.AddRange(cached.Hits);measureHits.AddRange(cached.Measures);barHits.AddRange(cached.Bars);
+ foreach(var entry in cached.Natural)naturalBarPositions[entry.Key]=entry.Value;
+ foreach(var entry in cached.BarElements){barVisuals[entry.Key]=entry.Value;foreach(var visual in entry.Value)visual.Opacity=1;}
+ incomplete+=cached.Incomplete;overflow+=cached.Overflow;reusedSystemCount++;continue;
+ }
+ int rowVisualStart=Staff.Children.Count,rowHitStart=hits.Count,rowMeasureStart=measureHits.Count,rowBarStart=barHits.Count,rowIncomplete=incomplete,rowOverflow=overflow;
  for(int staff=0;staff<score.StaffCount;staff++){
  double top=StaffTop(row)+SystemOrigin(row)+StaffOffset(row,staff),bottom=top+40;string clef=score.ClefAt(staff,systems[row][0]);
  if(score.StaffCount>1){Label(score.Staves[staff].Name,22,top-39,10);if(staff==0&&score.GrandStaff&&score.StaffCount==2){Line(17,top,17,top+StaffOffset(row,1)+40,null,2);Label("⎧",1,top+3,34);Label("⎩",1,top+StaffOffset(row,1),34);}}
@@ -130,6 +147,8 @@ public partial class MainWindow : Window {
  }
  }
  }
+ FlushDirectDrawing();
+ if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Staff.Children.Cast<UIElement>().Skip(rowVisualStart).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),naturalBarPositions.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),barVisuals.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey);
  }FlushDirectDrawing();directDrawing=false;DrawLegatoCurves();BuildHitIndex();directDrawing=!printingVoices;DrawBeams();DrawTuplets();
  }finally{FlushDirectDrawing();directDrawing=false;drawingPens.Clear();}
  RefreshEditorStatus();DrawPendingTuplet();
