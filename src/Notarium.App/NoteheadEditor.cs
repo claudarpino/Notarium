@@ -1,0 +1,88 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Xml.Linq;
+using Notarium.Core;
+namespace Notarium.App;
+public partial class MainWindow {
+ sealed record HeadOption(string Name,NoteHeadSpec Spec);
+ static readonly HeadOption[] HeadOptions={
+ new("Normal",new()),new("Cruz X",new("x")),new("Cruz +",new("cross")),new("Rombo / armónico",new("diamond")),new("Cuadrada",new("square")),new("Rectangular",new("rectangle")),
+ new("Triángulo arriba",new("triangle")),new("Triángulo abajo",new("inverted triangle")),new("Triángulo izquierdo",new("left triangle")),new("Flecha arriba",new("arrow up")),new("Flecha abajo",new("arrow down")),
+ new("Círculo con X",new("circle-x")),new("Cabeza en círculo",new("circled")),new("Círculo con punto",new("circle dot")),new("Barra diagonal / jazz",new("slash")),new("Óvalo tachado /",new("slashed")),new("Óvalo tachado \\",new("back slashed")),new("Clúster",new("cluster")),new("Invisible",new("none")),
+ new("Do · forma Aikin",new("do")),new("Re · forma Aikin",new("re")),new("Mi · forma Aikin",new("mi")),new("Fa · forma Aikin",new("fa")),new("Fa arriba · Aikin",new("fa up")),new("Sol · forma Aikin",new("so")),new("La · forma Aikin",new("la")),new("Si · forma Aikin",new("ti")),
+ new("X gruesa",new("other",Smufl:"noteheadHeavyX")),new("Media luna",new("other",Smufl:"noteheadMoonBlack")),new("Óvalo con X",new("other",Smufl:"noteheadVoidWithX")),
+ new("Nombre de nota · Do, Re, Mi",new("name-solfege")),new("Nombre de nota · C, D, E",new("name-letter"))
+ };
+ void BuildNoteheads(){
+ foreach(var option in HeadOptions){var panel=new StackPanel{Orientation=Orientation.Horizontal};var drawing=HeadDrawing(option.Spec,4,0,0,14,10,Brushes.Gray,Brushes.Transparent,option.Spec.Shape.StartsWith("name-")?"Do":null);
+ var image=new Image{Source=new DrawingImage(drawing),Width=24,Height=18,Margin=new Thickness(0,0,5,0),Stretch=Stretch.Uniform};panel.Children.Add(image);
+ panel.Children.Add(new TextBlock{Text=option.Name,VerticalAlignment=VerticalAlignment.Center});
+ NoteheadChoice.Items.Add(new ComboBoxItem{Content=panel,Tag=option.Spec,ToolTip=option.Name});}
+ NoteheadChoice.SelectedIndex=0;
+ }
+ NoteHeadSpec CurrentNotehead(){var spec=(NoteheadChoice?.SelectedItem as ComboBoxItem)?.Tag as NoteHeadSpec??new();return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>null}};}
+ void NoteheadChoiceChanged(object s,SelectionChangedEventArgs e){if(Staff!=null)ClearGhost();}
+ NoteHeadSpec HeadAt(Note n,int offset)=>offset!=0&&n.ChordHeads!=null&&n.ChordHeads.TryGetValue(offset,out var head)?head:n.Head??new();
+ string? NoteheadName(Note n,int offset,NoteHeadSpec spec){if(spec.Text!=null)return spec.Text;if(!spec.Shape.StartsWith("name-"))return null;int degree=((PitchRules.Baseline(score.ClefOf(n))+n.Step+offset)%7+7)%7;return (spec.Shape=="name-letter"?new[]{"C","D","E","F","G","A","B"}:new[]{"Do","Re","Mi","Fa","Sol","La","Si"})[degree];}
+ void ApplyNoteheads(object s,RoutedEventArgs e){
+ var ids=(multi.Count>0?multi.ToArray():new[]{selected}).Where(i=>i>=0&&i<score.Notes.Count&&!score.Notes[i].Rest&&!InstrumentRules.IsTab(StaffKind(score.Notes[i].StaffIndex))).Distinct().ToArray();
+ if(ids.Length==0){Status.Text="Seleccioná una o más notas.";return;}
+ var spec=CurrentNotehead();Remember();foreach(int i in ids)score.Notes[i]=score.Notes[i] with{Head=spec,ChordHeads=null};Draw();
+ Status.Text=$"Cabeza aplicada a {ids.Length} elementos.";
+ }
+ void ApplyIndividualNotehead(object s,RoutedEventArgs e){
+ if(selected<0||selected>=score.Notes.Count||score.Notes[selected].Rest){Status.Text="Seleccioná un acorde.";return;}
+ int index=selected;var n=score.Notes[index];var offsets=(n.Chord??Array.Empty<int>()).Append(0).Distinct().OrderBy(v=>v).ToArray();
+ if(offsets.Length<2){ApplyNoteheads(s,e);return;}
+ var panel=new StackPanel{Width=260,Margin=new Thickness(16)};panel.Children.Add(new TextBlock{Text="Altura del acorde",Margin=new Thickness(0,0,0,6)});
+ var choice=new ComboBox();foreach(int off in offsets){int degree=((PitchRules.Baseline(score.ClefOf(n))+n.Step+off)%7+7)%7;choice.Items.Add(new ComboBoxItem{Content=new[]{"Do","Re","Mi","Fa","Sol","La","Si"}[degree]+(off==0?" · principal":$" · intervalo {off:+0;-0}"),Tag=off});}choice.SelectedIndex=Array.IndexOf(offsets,0);panel.Children.Add(choice);
+ var apply=new Button{Content="Aplicar cabeza elegida",Margin=new Thickness(0,8,0,0)};panel.Children.Add(apply);var w=ToolDialog("Cabeza individual",panel);
+ apply.Click+=(_,_)=>{if(choice.SelectedItem is not ComboBoxItem item||item.Tag is not int off)return;var spec=CurrentNotehead();Remember();var map=new Dictionary<int,NoteHeadSpec>(n.ChordHeads??new());if(off==0){foreach(int other in offsets.Where(v=>v!=0))if(!map.ContainsKey(other))map[other]=HeadAt(n,other);score.Notes[index]=n with{Head=spec,ChordHeads=map};}else{map[off]=spec;score.Notes[index]=n with{ChordHeads=map};}w.Close();Draw();};w.ShowDialog();
+ }
+ void DrawStyledHead(Note n,int offset,double x,double y,double w,double h,Brush ink){
+ var spec=HeadAt(n,offset);bool fill=spec.Filled??n.Duration>2;
+ if(spec.Shape=="normal"&&spec.Text==null&&spec.Smufl==null){DrawHead(x,y,w,h,fill?ink:ScorePaper,ink);return;}
+ var drawing=HeadDrawing(spec,n.Duration,x,y,w,h,ink,ScorePaper,NoteheadName(n,offset,spec));
+ if(directDrawing)DirectContext().DrawDrawing(drawing);else Staff.Children.Add(new ScoreDrawingHost(drawing));
+ }
+ static DrawingGroup HeadDrawing(NoteHeadSpec spec,int duration,double x,double y,double w,double h,Brush ink,Brush paper,string? name=null){
+ var result=new DrawingGroup();using var dc=result.Open();if(spec.Shape=="none")return result;
+ bool filled=spec.Filled??duration>2;Brush fill=filled?ink:paper;var pen=new Pen(ink,1.25);var thin=new Pen(ink,1.05);var thick=new Pen(ink,2.4);
+ dc.PushTransform(new TranslateTransform(x,y));dc.PushTransform(new ScaleTransform(w/12,h/8));
+ void Oval(Brush f,double rx=6,double ry=4)=>dc.DrawEllipse(f,pen,new Point(0,0),rx,ry);
+ void Shape(string path,Brush? f=null,Pen? p=null)=>dc.DrawGeometry(f,p??pen,Geometry.Parse(path));
+ void X(Pen p){dc.DrawLine(p,new Point(-5,-4),new Point(5,4));dc.DrawLine(p,new Point(-5,4),new Point(5,-4));}
+ void Plus(){dc.DrawLine(pen,new Point(-5,0),new Point(5,0));dc.DrawLine(pen,new Point(0,-5),new Point(0,5));}
+ if(name!=null){Oval(paper,Math.Max(6,name.Length*2.5),4.6);var text=new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),6.5,ink,1);dc.DrawText(text,new Point(-text.Width/2,-text.Height/2));}
+ else switch(spec.Smufl??spec.Shape){
+ case "x":X(pen);break;case "noteheadHeavyX":X(thick);break;case "cross":Plus();break;
+ case "diamond":case "mi":Shape("M -6,0 L 0,-5 6,0 0,5 Z",fill);break;
+ case "square":case "la":Shape("M -4,-4 H 4 V 4 H -4 Z",fill);break;
+ case "rectangle":Shape("M -6,-4 H 6 V 4 H -6 Z",fill);break;
+ case "triangle":Shape("M -6,4 L 0,-5 6,4 Z",fill);break;
+ case "inverted triangle":Shape("M -6,-4 L 6,-4 0,5 Z",fill);break;
+ case "left triangle":case "fa":Shape("M -6,-4 L 6,4 -6,4 Z",fill);break;
+ case "fa up":Shape("M 6,-4 L -6,4 6,4 Z",fill);break;
+ case "arrow up":Shape("M -5,1 L 0,-5 5,1 2,1 2,5 -2,5 -2,1 Z",fill);break;
+ case "arrow down":Shape("M -5,-1 L 0,5 5,-1 2,-1 2,-5 -2,-5 -2,-1 Z",fill);break;
+ case "circle-x":Oval(paper,5,5);X(thin);break;
+ case "circled":dc.DrawEllipse(paper,pen,new Point(),7,6);Oval(fill,4.5,3);break;
+ case "circle dot":Oval(paper,5,5);dc.DrawEllipse(ink,null,new Point(),1.6,1.6);break;
+ case "slash":Shape("M -6,4 L 3,-5 6,-3 -3,6 Z",fill);break;
+ case "slashed":Oval(fill);dc.DrawLine(thick,new Point(-6,6),new Point(6,-6));break;
+ case "back slashed":Oval(fill);dc.DrawLine(thick,new Point(-6,-6),new Point(6,6));break;
+ case "cluster":Shape("M -5,-6 H 5 V 6 H -5 Z",fill);break;
+ case "do":Shape("M -6,3 L 0,-5 6,3 Q 0,6 -6,3 Z",fill);break;
+ case "re":case "noteheadMoonBlack":Shape("M -6,0 Q 0,-8 6,0 Q 0,5 -6,0 Z",fill);break;
+ case "so":Oval(fill,4.8,4.8);break;
+ case "ti":Shape("M -6,-4 L 6,-4 3,4 -3,4 Z",fill);break;
+ case "noteheadVoidWithX":Oval(paper);X(thin);break;
+ default:Oval(fill);break;
+ }
+ dc.Pop();dc.Pop();return result;
+ }
+ static NoteHeadSpec? ReadNotehead(XElement el){var h=el.Element("notehead");var t=el.Element("notehead-text");if(h==null&&t==null)return null;bool? filled=(string?)h?.Attribute("filled") switch{"yes"=>true,"no"=>false,_=>null};return new NoteHeadSpec((string?)h??(t!=null?"name-solfege":"normal"),filled,(string?)h?.Attribute("smufl"),t==null?null:string.Concat(t.Elements().Select(v=>v.Value)));}
+ void WriteNotehead(XElement el,Note n,int offset){if(n.Rest)return;var spec=HeadAt(n,offset);string? name=NoteheadName(n,offset,spec);if(name!=null){el.Add(new XElement("notehead-text",new XElement("display-text",name)));return;}if(spec==new NoteHeadSpec())return;var h=new XElement("notehead",spec.Shape);if(spec.Filled.HasValue)h.SetAttributeValue("filled",spec.Filled.Value?"yes":"no");if(!string.IsNullOrEmpty(spec.Smufl))h.SetAttributeValue("smufl",spec.Smufl);el.Add(h);}
+ }
