@@ -19,15 +19,57 @@ public partial class MainWindow {
  new("Redonda rellena",new("normal",true,"noteheadWholeFilled")),new("Blanca rellena",new("normal",true,"noteheadHalfFilled")),new("Óvalo entre paréntesis",new("normal",Parenthesized:true)),new("Rombo entre paréntesis",new("diamond",Parenthesized:true)),new("Cruz entre paréntesis",new("x",Parenthesized:true)),
  new("Nombre de nota · Do, Re, Mi",new("name-solfege")),new("Nombre de nota · C, D, E",new("name-letter"))
  };
+ static readonly string[] HeadCategories={"Todas","Convencionales","Percusión","Rombos y armónicos","Triángulos","Jazz y barras rítmicas","Música contemporánea","Notación educativa","Variantes especiales"};
+ HeadOption activeHeadOption=HeadOptions[0];
+ bool updatingHeadFilters;
+ static string HeadCategory(HeadOption o){
+ var s=o.Spec;
+ if(s.Parenthesized||s.Shape=="none"||s.Smufl is "noteheadWholeFilled" or "noteheadHalfFilled")return HeadCategories[8];
+ if(s.Shape.StartsWith("name-")||s.Shape is "do" or "re" or "mi" or "fa" or "fa up" or "so" or "la" or "ti")return HeadCategories[7];
+ if(s.Shape=="diamond")return HeadCategories[3];
+ if(s.Shape.Contains("triangle")||s.Smufl?.Contains("Triangle")==true)return HeadCategories[4];
+ if(s.Shape is "slash" or "slashed" or "back slashed"||s.Smufl=="noteheadCircleSlash")return HeadCategories[5];
+ if(s.Shape is "x" or "cross" or "circle-x"||s.Smufl is "noteheadHeavyX" or "noteheadVoidWithX")return HeadCategories[2];
+ if(s.Shape=="normal")return HeadCategories[1];
+ return HeadCategories[6];
+ }
+ static string HeadSearchKey(string value)=>new string(value.Normalize(System.Text.NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToLowerInvariant();
  void BuildNoteheads(){
- foreach(var option in HeadOptions){var panel=new StackPanel{Orientation=Orientation.Horizontal};var drawing=HeadDrawing(option.Spec,4,0,0,14,10,Brushes.Gray,Brushes.Transparent,option.Spec.Shape.StartsWith("name-")?"Do":null);
+ updatingHeadFilters=true;
+ try{NoteheadCategory.ItemsSource=HeadCategories;NoteheadCategory.SelectedIndex=0;}
+ finally{updatingHeadFilters=false;}
+ RefreshNoteheadChoices();
+ }
+ void NoteheadFilterChanged(object sender,SelectionChangedEventArgs e){RefreshNoteheadChoices();}
+ void NoteheadSearchChanged(object sender,TextChangedEventArgs e){RefreshNoteheadChoices();}
+ void RefreshNoteheadChoices(){
+ if(updatingHeadFilters||NoteheadChoice==null||NoteheadCategory==null||NoteheadSearch==null||NoteheadActive==null)return;
+ updatingHeadFilters=true;
+ try{
+ string category=NoteheadCategory.SelectedItem as string??HeadCategories[0];
+ string search=HeadSearchKey(NoteheadSearch.Text.Trim());
+ var options=HeadOptions.Where(o=>(category==HeadCategories[0]||HeadCategory(o)==category)&&HeadSearchKey(o.Name+" "+HeadCategory(o)+" "+o.Spec.Shape+" "+o.Spec.Smufl).Contains(search)).ToArray();
+ NoteheadChoice.Items.Clear();
+ ComboBoxItem? activeItem=null;
+ foreach(var option in options){
+ var panel=new StackPanel{Orientation=Orientation.Horizontal};
+ var drawing=HeadDrawing(option.Spec,4,0,0,14,10,Brushes.Gray,Brushes.Transparent,option.Spec.Shape=="name-letter"?"C":option.Spec.Shape=="name-solfege"?"Do":null);
  var image=new Image{Source=new DrawingImage(drawing),Width=24,Height=18,Margin=new Thickness(0,0,5,0),Stretch=Stretch.Uniform};panel.Children.Add(image);
  panel.Children.Add(new TextBlock{Text=option.Name,VerticalAlignment=VerticalAlignment.Center});
- NoteheadChoice.Items.Add(new ComboBoxItem{Content=panel,Tag=option.Spec,ToolTip=option.Name});}
- NoteheadChoice.SelectedIndex=0;
+ var item=new ComboBoxItem{Content=panel,Tag=option,ToolTip=option.Name+" · "+HeadCategory(option)};
+ NoteheadChoice.Items.Add(item);if(option==activeHeadOption)activeItem=item;
  }
- NoteHeadSpec CurrentNotehead(){var spec=(NoteheadChoice?.SelectedItem as ComboBoxItem)?.Tag as NoteHeadSpec??new();return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>spec.Filled}};}
- void NoteheadChoiceChanged(object s,SelectionChangedEventArgs e){if(Staff!=null)ClearGhost();}
+ NoteheadChoice.SelectedItem=activeItem;
+ NoteheadChoice.IsEnabled=options.Length>0;
+ NoteheadActive.Text="Activa: "+activeHeadOption.Name+" · "+options.Length+" de "+HeadOptions.Length;
+ }finally{updatingHeadFilters=false;}
+ }
+ NoteHeadSpec CurrentNotehead(){var spec=activeHeadOption.Spec;return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>spec.Filled}};}
+ void NoteheadChoiceChanged(object s,SelectionChangedEventArgs e){
+ if(updatingHeadFilters)return;
+ if(ReferenceEquals(s,NoteheadChoice)&&NoteheadChoice?.SelectedItem is ComboBoxItem item&&item.Tag is HeadOption option){activeHeadOption=option;if(NoteheadActive!=null)NoteheadActive.Text="Activa: "+option.Name+" · "+NoteheadChoice.Items.Count+" de "+HeadOptions.Length;}
+ if(Staff!=null)ClearGhost();
+ }
  Dictionary<int,NoteHeadSpec> AddedChordHead(Note n,int offset){var heads=new Dictionary<int,NoteHeadSpec>(n.ChordHeads??new());heads[offset]=CurrentNotehead();return heads;}
  NoteHeadSpec HeadAt(Note n,int offset)=>offset!=0&&n.ChordHeads!=null&&n.ChordHeads.TryGetValue(offset,out var head)?head:n.Head??new();
  string? NoteheadName(Note n,int offset,NoteHeadSpec spec){if(spec.Text!=null)return spec.Text;if(!spec.Shape.StartsWith("name-"))return null;int degree=((PitchRules.Baseline(score.ClefOf(n))+n.Step+offset)%7+7)%7;return (spec.Shape=="name-letter"?new[]{"C","D","E","F","G","A","B"}:new[]{"Do","Re","Mi","Fa","Sol","La","Si"})[degree];}
