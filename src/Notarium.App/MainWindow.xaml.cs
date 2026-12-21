@@ -48,6 +48,8 @@ public partial class MainWindow : Window {
  double lastDrawMilliseconds; int fullDrawCount; int lastVisualCount; int reusedSystemCount;
  readonly List<(UIElement Element,int Page,int Order)> virtualElements=new();
  int activePageCount; bool updatingVirtualPages;
+ int virtualFirst=-1,virtualLast=-1;
+ readonly HashSet<UIElement> attachedVirtualElements=new();
  void QueueVirtualPages(){if(printingVoices||updatingVirtualPages||ScoreScroll==null||!IsLoaded)return;UpdateVirtualPages();}
  void ScoreScrollChanged(object sender,ScrollChangedEventArgs e){if(e.VerticalChange!=0||e.ViewportHeightChange!=0||e.ExtentHeightChange!=0)QueueVirtualPages();}
  void UpdateVirtualPages(){if(virtualElements.Count==0||printingVoices||updatingVirtualPages||ScoreScroll.ViewportHeight<=0)return;
@@ -55,12 +57,15 @@ public partial class MainWindow : Window {
  double scale=StaffScale.ScaleY*PaperScale.ScaleY;if(scale<=0)return;
  double stride=(PageLayout.A4Height+PageLayout.EditorGap)/PageLayout.EditorScale(SystemHeight);
  int first=Math.Clamp((int)Math.Floor(Math.Max(0,ScoreScroll.VerticalOffset-16)/scale/stride)-1,0,editorPageCount-1),last=Math.Clamp((int)Math.Floor((ScoreScroll.VerticalOffset+ScoreScroll.ViewportHeight)/scale/stride)+1,0,editorPageCount-1);
+ if(first==virtualFirst&&last==virtualLast)return;
  activePageCount=last-first+1;
- foreach(var item in virtualElements)if(item.Page<first||item.Page>last)Staff.Children.Remove(item.Element);
- int insertion=0;foreach(var item in virtualElements){if(item.Page<first||item.Page>last)continue;if(!Staff.Children.Contains(item.Element))Staff.Children.Insert(insertion,item.Element);insertion++;}
+ var desired=virtualElements.Where(item=>item.Page>=first&&item.Page<=last).Select(item=>item.Element).ToArray();var desiredSet=desired.ToHashSet();
+ foreach(var element in attachedVirtualElements.Where(element=>!desiredSet.Contains(element)).ToArray()){Staff.Children.Remove(element);attachedVirtualElements.Remove(element);}
+ for(int insertion=0;insertion<desired.Length;insertion++)if(attachedVirtualElements.Add(desired[insertion]))Staff.Children.Insert(insertion,desired[insertion]);
+ virtualFirst=first;virtualLast=last;
  lastVisualCount=Staff.Children.Count;UpdateRenderDiagnostics();
  }finally{updatingVirtualPages=false;}}
- void TrackVirtualElements(int start,int page){if(printingVoices)return;for(int i=start;i<Staff.Children.Count;i++)virtualElements.Add((Staff.Children[i],page,virtualElements.Count));}
+ void TrackVirtualElements(int start,int page){if(printingVoices)return;for(int i=start;i<Staff.Children.Count;i++){var element=Staff.Children[i];virtualElements.Add((element,page,virtualElements.Count));attachedVirtualElements.Add(element);}}
  sealed record CachedSystem(UIElement[] Visuals,(int Index,double X,double Y)[] Hits,(int Index,double Left,double Right,double Top,int Staff)[] Measures,(int Index,double X,double Top)[] Bars,Dictionary<int,double> Natural,Dictionary<int,List<UIElement>> BarElements,int Incomplete,int Overflow,string SelectionKey,string RenderKey);
  readonly Dictionary<int,CachedSystem> systemRenderCache=new();
  bool cachedDark; Score? cachedScore;
@@ -92,7 +97,7 @@ public partial class MainWindow : Window {
  var renderClock=System.Diagnostics.Stopwatch.StartNew();
  reusedSystemCount=0;
  if(printingVoices||cachedDark!=dark||!ReferenceEquals(cachedScore,score)){systemRenderCache.Clear();cachedScore=score;cachedDark=dark;}
- virtualElements.Clear();activePageCount=0;Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
+ virtualElements.Clear();attachedVirtualElements.Clear();virtualFirst=virtualLast=-1;activePageCount=0;Staff.Children.Clear();naturalBarPositions.Clear();barVisuals.Clear();previewBarElements.Clear();barPreview=null;dragPreview=null;hits.Clear();PrepareEngraving();var measures=Measures();resolved=PitchRules.Resolve(score,measures);PrepareBeams(measures);bool adaptive=AdaptiveLayout;double layoutStart=99+score.KeyChanges.Values.Append(score.Key).Max(k=>Math.Abs(k))*11;var demandGroups=engravingEvents.Values.ToLookup(e=>e.Measure);var demands=adaptive?Enumerable.Range(0,measures.Count).Select(m=>EngravingLayout.MeasureDemand(score,demandGroups[m])).ToArray():Array.Empty<double>();var systems=adaptive?EngravingLayout.Systems(demands,778-layoutStart,score.SystemBreaks.Concat(score.PageBreaks).ToHashSet()):EngravingLayout.FixedSystems(score,measures.Count);displayedSystems=systems;adaptiveFinalBars.Clear();foreach(var system in systems)adaptiveFinalBars.Add(system[^1]);int rows=Math.Max(1,systems.Count); PrepareVerticalLayout(adaptive,systems,measures);systemRows=rows;barHits.Clear();measureHits.Clear();ghost=null;ghostLedgerLines.Clear();Staff.Height=rows*SystemHeight+35;PrepareEditorPages(rows);
  int incomplete=0,overflow=0;
  directDrawing=!printingVoices;drawingPens.Clear();
  try{

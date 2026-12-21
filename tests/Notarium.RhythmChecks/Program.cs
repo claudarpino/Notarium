@@ -336,3 +336,8 @@ var independentEvents=VoiceTimeline.Build(independentHarmonyAudit);Check(indepen
 Check(independentHarmonyAudit.Notes[0].StemDirection==1&&independentHarmonyAudit.Notes[2].StemDirection==-1&&independentHarmonyAudit.Notes[2].Voice!=independentHarmonyAudit.Notes[0].Voice,"opposite stems and independent voices");
 ScoreValidation.Validate(independentHarmonyAudit);
 Check(ChordMelody.MelodyStem(new Note(1,StemDirection:-1)).StemDirection==-1,"explicit stem override preserved");
+
+Check(PitchRules.ImportedAccidental(0,0,false)==0,"implicit natural does not require accidental");
+Check(PitchRules.ImportedAccidental(0,0,true)==2,"explicit courtesy natural preserved");
+Check(PitchRules.ImportedAccidental(0,1,false)==2,"natural cancels prior sharp");
+Check(PitchRules.ImportedAccidental(1,1,false)==0,"key signature sharp remains implicit");

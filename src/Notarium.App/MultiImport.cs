@@ -37,12 +37,12 @@ public partial class MainWindow {
  
  bool explicitSign = el.Element("accidental") != null;
  bool endsTie = el.Elements("tie").Any(t => (string?)t.Attribute("type") == "stop");
- acc = PitchRules.ImportedAccidental(alt,expected,explicitSign || endsTie);
+ acc = PitchRules.ImportedAccidental(alt,expected,explicitSign);
  if (acc != 0) accidentals[(staff,step+PitchRules.Baseline(localClefs[staff]))] = alt;}
  if(dots>2||actual<1||actual>128||normal<1||normal>128||step< -42||step>42)throw new InvalidDataException("Figura fuera del rango.");
  var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any(),LocalClef:localClefs[staff]==next.ClefAt(staff,measure)?null:localClefs[staff],ImportedTicks:grace?null:length,ImportedStart:chord?lastStart:cursor,Grace:grace,Head:ReadNotehead(el));
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
- if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>42||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");var alterations=new Dictionary<int,int>(prior.ChordAccidentals??new());alterations[interval]=(int?)el.Element("pitch")?.Element("alter")??0;var heads=new Dictionary<int,NoteHeadSpec>(prior.ChordHeads??new());heads[interval]=n.Head??new();next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray(),ChordAccidentals=alterations,ChordHeads=heads};continue;}
+ if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>42||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");var alterations=new Dictionary<int,int>(prior.ChordAccidentals??new());if(n.Accidental!=0)alterations[interval]=PitchRules.Explicit(n.Accidental);var heads=new Dictionary<int,NoteHeadSpec>(prior.ChordHeads??new());heads[interval]=n.Head??new();next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray(),ChordAccidentals=alterations,ChordHeads=heads};continue;}
  decimal occupied=used.GetValueOrDefault(lane);cursor=MusicXmlCursor.AlignLane(cursor,occupied,measure+1,staff+1,raw);lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(linkReader.Read(n with{ImportedStart=lastStart},el));
  }if(firstPart)metersByMeasure[measure]=currentMeter;else if(metersByMeasure.TryGetValue(measure,out var expectedMeter)&&(expectedMeter.Numerator!=currentMeter.Numerator||expectedMeter.Denominator!=currentMeter.Denominator))throw new InvalidDataException($"Compases diferentes entre partes en {measure+1}.");if(measure==0&&(string?)m.Attribute("implicit")=="yes")pickup=Math.Max(pickup,used.Values.DefaultIfEmpty(0).Max());}
  }
@@ -55,6 +55,6 @@ public partial class MainWindow {
  next.ImportedMeasureCapacities[group.Key]=actualEnd;
  }
  ScoreValidation.Validate(next);
- AssignImportedTuplets(next);Reset(next,null);dirty=true;Draw();MessageBox.Show("Importación multipentagrama realizada. Revisá las alteraciones y expresiones."+(next.ImportedMeasureCapacities.Count>0?$" Se conservaron {next.ImportedMeasureCapacities.Count} compases con duración excepcional.":""));
+ AssignImportedTuplets(next);Reset(next,null);dirty=true;RefreshEditorStatus();MessageBox.Show("Importación multipentagrama realizada. Revisá las alteraciones y expresiones."+(next.ImportedMeasureCapacities.Count>0?$" Se conservaron {next.ImportedMeasureCapacities.Count} compases con duración excepcional.":""));
  }
 }

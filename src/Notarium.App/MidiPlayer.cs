@@ -9,10 +9,10 @@ internal sealed class MidiPlayer : IDisposable {
  [DllImport("winmm.dll")] static extern uint midiOutReset(IntPtr handle);
  [DllImport("winmm.dll")] static extern uint midiOutClose(IntPtr handle);
  [DllImport("winmm.dll")] static extern uint midiOutGetNumDevs();
- [DllImport("winmm.dll",CharSet=CharSet.Unicode)] static extern uint midiOutGetErrorTextW(uint error,StringBuilder text,uint length);
+ [DllImport("winmm.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern uint midiOutGetErrorTextW(uint error,StringBuilder text,uint length);
  [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
  struct MidiOutCaps {public ushort Manufacturer,Product;public uint Version;[MarshalAs(UnmanagedType.ByValTStr,SizeConst=32)]public string Name;public ushort Technology,Voices,Notes,ChannelMask;public uint Support;}
- [DllImport("winmm.dll",CharSet=CharSet.Unicode)] static extern uint midiOutGetDevCapsW(UIntPtr device,out MidiOutCaps caps,uint size);
+ [DllImport("winmm.dll",CharSet=CharSet.Unicode,ExactSpelling=true)] static extern uint midiOutGetDevCapsW(UIntPtr device,out MidiOutCaps caps,uint size);
  static string ErrorText(uint error){var text=new StringBuilder(256);return midiOutGetErrorTextW(error,text,256)==0?text.ToString():$"Código {error}";}
  public MidiPlayer(){
  uint count=midiOutGetNumDevs();var errors=new List<string>();
@@ -20,7 +20,7 @@ internal sealed class MidiPlayer : IDisposable {
  var candidates=new List<(uint Id,string Name)>{(uint.MaxValue,"Asignador MIDI de Windows")};
  for(uint id=0;id<count;id++){
  if(midiOutGetDevCapsW(new UIntPtr(id),out var caps,(uint)Marshal.SizeOf<MidiOutCaps>())!=0)continue;
- if(caps.Technology is 2 or 3 or 4 or 6)candidates.Add((id,caps.Name??$"Dispositivo {id}"));
+ if(caps.Technology is 2 or 3 or 4 or 7)candidates.Add((id,caps.Name??$"Dispositivo {id}"));
  }
  foreach(var device in candidates){
  uint result=midiOutOpen(out var opened,device.Id,IntPtr.Zero,IntPtr.Zero,0);
