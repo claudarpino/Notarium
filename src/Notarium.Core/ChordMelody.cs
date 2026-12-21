@@ -48,5 +48,17 @@ public static class ChordMelody {
  }}
  return result;
  }
- public static void Apply(Score s,IEnumerable<HarmonyChoice> choices,bool labels){foreach(var c in choices){var n=s.Notes[c.Index];s.Notes[c.Index]=n with{Chord=c.Offsets.ToArray(),Harmony=labels?c.Symbol:n.Harmony};}}
+ public static Note MelodyStem(Note n)=>n.StemDirection==0?n with{StemDirection=1}:n;
+ public static bool TryPlanHarmony(Score s,int melodyIndex,Note figure,IEnumerable<int> steps,out Note? harmony,out int existingIndex){
+ harmony=null;existingIndex=-1;if(melodyIndex<0||melodyIndex>=s.Notes.Count)return false;var melody=s.Notes[melodyIndex];if(melody.Rest||figure.Rest||figure.Ticks<=0)return false;
+ var timeline=VoiceTimeline.Build(s);var at=timeline.First(e=>e.Index==melodyIndex);if(at.Start+figure.Ticks>s.CapacityAt(at.Measure)+MeasureLayout.Epsilon)return false;
+ var pitches=steps.Distinct().ToArray();if(pitches.Length==0||pitches.Any(p=>p< -42||p>42))return false;
+ foreach(int voice in Enumerable.Range(1,4).Where(v=>v!=melody.Voice).OrderBy(v=>v==2?0:1)){
+ var overlap=timeline.Where(e=>e.Staff==at.Staff&&e.Measure==at.Measure&&e.Voice==voice&&e.Start<at.Start+figure.Ticks-MeasureLayout.Epsilon&&e.Start+e.Duration>at.Start+MeasureLayout.Epsilon).ToArray();
+ if(overlap.Length==1&&overlap[0].Start==at.Start&&overlap[0].Duration==figure.Ticks){var existing=s.Notes[overlap[0].Index];if(existing.Rest||existing.StemDirection!=-1||existing.Duration!=figure.Duration||existing.Dotted!=figure.Dotted||existing.DoubleDotted!=figure.DoubleDotted)continue;var all=(existing.Chord??Array.Empty<int>()).Select(o=>existing.Step+o).Append(existing.Step).Concat(pitches).Distinct().ToArray();if(all.Length>9||all.Any(p=>Math.Abs(p-existing.Step)>42))continue;existingIndex=overlap[0].Index;harmony=existing with{Chord=all.Where(p=>p!=existing.Step).Select(p=>p-existing.Step).ToArray()};return true;}
+ if(overlap.Length!=0)continue;int root=pitches[0];if(pitches.Length>9||pitches.Any(p=>Math.Abs(p-root)>42))return false;
+ harmony=figure with{Step=root,Chord=pitches.Skip(1).Select(p=>p-root).ToArray(),Voice=voice,StaffIndex=at.Staff,Measure=at.Measure,ImportedStart=at.Start,Horizontal=melody.Horizontal,StemDirection=-1,Tie=false,Slur=false,LocalClef=melody.LocalClef};return true;
+ }return false;
+ }
+ public static void Apply(Score s,IEnumerable<HarmonyChoice> choices,bool labels){foreach(var c in choices){var n=MelodyStem(s.Notes[c.Index]);s.Notes[c.Index]=n with{Chord=c.Offsets.ToArray(),Harmony=labels?c.Symbol:n.Harmony};}}
 }

@@ -328,3 +328,11 @@ Check(internalTempoAudit.TempoAt(105)==48,"intra-measure final tempo carries for
 Check(Math.Abs(internalClock.TickAt(internalClock.MillisecondsAt(73m))-73m)<0.001m,"intra-measure pause resume timing");
 var internalSaved=System.Text.Json.JsonSerializer.Deserialize<Score>(System.Text.Json.JsonSerializer.Serialize(internalTempoAudit))!;
 Check(internalSaved.InternalTempoChanges[104][64m]==60,"intra-measure tempo persistence");
+
+var independentHarmonyAudit=new Score{Notes=new(){new Note(8,8,Measure:0),new Note(9,8,Measure:0)}};
+Check(ChordMelody.TryPlanHarmony(independentHarmonyAudit,0,new Note(4,4),new[]{4,2},out var harmonyAudit,out int harmonyExisting)&&harmonyAudit!=null&&harmonyExisting==-1,"independent harmony planned");
+independentHarmonyAudit.Notes[0]=ChordMelody.MelodyStem(independentHarmonyAudit.Notes[0]);independentHarmonyAudit.Notes.Add(harmonyAudit!);
+var independentEvents=VoiceTimeline.Build(independentHarmonyAudit);Check(independentEvents.First(e=>e.Index==0).Start==independentEvents.First(e=>e.Index==2).Start&&independentEvents.First(e=>e.Index==2).Duration==64&&independentEvents.First(e=>e.Index==1).Start==32,"independent harmony starts with melody and sustains");
+Check(independentHarmonyAudit.Notes[0].StemDirection==1&&independentHarmonyAudit.Notes[2].StemDirection==-1&&independentHarmonyAudit.Notes[2].Voice!=independentHarmonyAudit.Notes[0].Voice,"opposite stems and independent voices");
+ScoreValidation.Validate(independentHarmonyAudit);
+Check(ChordMelody.MelodyStem(new Note(1,StemDirection:-1)).StemDirection==-1,"explicit stem override preserved");
