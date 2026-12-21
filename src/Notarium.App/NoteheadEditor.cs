@@ -24,6 +24,7 @@ public partial class MainWindow {
  }
  NoteHeadSpec CurrentNotehead(){var spec=(NoteheadChoice?.SelectedItem as ComboBoxItem)?.Tag as NoteHeadSpec??new();return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>null}};}
  void NoteheadChoiceChanged(object s,SelectionChangedEventArgs e){if(Staff!=null)ClearGhost();}
+ Dictionary<int,NoteHeadSpec> AddedChordHead(Note n,int offset){var heads=new Dictionary<int,NoteHeadSpec>(n.ChordHeads??new());heads[offset]=CurrentNotehead();return heads;}
  NoteHeadSpec HeadAt(Note n,int offset)=>offset!=0&&n.ChordHeads!=null&&n.ChordHeads.TryGetValue(offset,out var head)?head:n.Head??new();
  string? NoteheadName(Note n,int offset,NoteHeadSpec spec){if(spec.Text!=null)return spec.Text;if(!spec.Shape.StartsWith("name-"))return null;int degree=((PitchRules.Baseline(score.ClefOf(n))+n.Step+offset)%7+7)%7;return (spec.Shape=="name-letter"?new[]{"C","D","E","F","G","A","B"}:new[]{"Do","Re","Mi","Fa","Sol","La","Si"})[degree];}
  void ApplyNoteheads(object s,RoutedEventArgs e){
@@ -55,7 +56,7 @@ public partial class MainWindow {
  void Shape(string path,Brush? f=null,Pen? p=null)=>dc.DrawGeometry(f,p??pen,Geometry.Parse(path));
  void X(Pen p){dc.DrawLine(p,new Point(-5,-4),new Point(5,4));dc.DrawLine(p,new Point(-5,4),new Point(5,-4));}
  void Plus(){dc.DrawLine(pen,new Point(-5,0),new Point(5,0));dc.DrawLine(pen,new Point(0,-5),new Point(0,5));}
- if(name!=null){Oval(paper,Math.Max(6,name.Length*2.5),4.6);var text=new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),6.5,ink,1);dc.DrawText(text,new Point(-text.Width/2,-text.Height/2));}
+ if(name!=null){Oval(fill,Math.Max(6,name.Length*2.5),4.6);var text=new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),6.5,filled?paper:ink,1);dc.DrawText(text,new Point(-text.Width/2,-text.Height/2));}
  else switch(spec.Smufl??spec.Shape){
  case "x":X(pen);break;case "noteheadHeavyX":X(thick);break;case "cross":Plus();break;
  case "diamond":case "mi":Shape("M -6,0 L 0,-5 6,0 0,5 Z",fill);break;
@@ -84,5 +85,5 @@ public partial class MainWindow {
  dc.Pop();dc.Pop();return result;
  }
  static NoteHeadSpec? ReadNotehead(XElement el){var h=el.Element("notehead");var t=el.Element("notehead-text");if(h==null&&t==null)return null;bool? filled=(string?)h?.Attribute("filled") switch{"yes"=>true,"no"=>false,_=>null};return new NoteHeadSpec((string?)h??(t!=null?"name-solfege":"normal"),filled,(string?)h?.Attribute("smufl"),t==null?null:string.Concat(t.Elements().Select(v=>v.Value)));}
- void WriteNotehead(XElement el,Note n,int offset){if(n.Rest)return;var spec=HeadAt(n,offset);string? name=NoteheadName(n,offset,spec);if(name!=null){el.Add(new XElement("notehead-text",new XElement("display-text",name)));return;}if(spec==new NoteHeadSpec())return;var h=new XElement("notehead",spec.Shape);if(spec.Filled.HasValue)h.SetAttributeValue("filled",spec.Filled.Value?"yes":"no");if(!string.IsNullOrEmpty(spec.Smufl))h.SetAttributeValue("smufl",spec.Smufl);el.Add(h);}
+ void WriteNotehead(XElement el,Note n,int offset){if(n.Rest)return;var spec=HeadAt(n,offset);string? name=NoteheadName(n,offset,spec);if(name!=null){if(spec.Filled.HasValue)el.Add(new XElement("notehead",new XAttribute("filled",spec.Filled.Value?"yes":"no"),"normal"));el.Add(new XElement("notehead-text",new XElement("display-text",name)));return;}if(spec==new NoteHeadSpec())return;var h=new XElement("notehead",spec.Shape);if(spec.Filled.HasValue)h.SetAttributeValue("filled",spec.Filled.Value?"yes":"no");if(!string.IsNullOrEmpty(spec.Smufl))h.SetAttributeValue("smufl",spec.Smufl);el.Add(h);}
  }
