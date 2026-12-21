@@ -103,6 +103,7 @@ public partial class MainWindow {
  void X(Pen p){dc.DrawLine(p,new Point(-5,-4),new Point(5,4));dc.DrawLine(p,new Point(-5,4),new Point(5,-4));}
  void Plus(){dc.DrawLine(pen,new Point(-5,0),new Point(5,0));dc.DrawLine(pen,new Point(0,-5),new Point(0,5));}
  if(name!=null){Oval(fill,Math.Max(6,name.Length*2.5),4.6);var text=new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),6.5,filled?paper:ink,1);dc.DrawText(text,new Point(-text.Width/2,-text.Height/2));}
+ else if(TryDrawSmuflHead(dc,spec,duration,ink)){ }
  else switch(ResolveHeadGlyph(spec,duration)){
  case "noteheadTriangleRightBlack":case "noteheadTriangleRightWhite":Shape("M -5,-5 L 6,0 -5,5 Z",fill);break;
  case "noteheadTriangleUpRightBlack":case "noteheadTriangleUpRightWhite":Shape("M -6,4 L 6,-5 6,4 Z",fill);break;
