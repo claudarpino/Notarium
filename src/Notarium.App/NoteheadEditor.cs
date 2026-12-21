@@ -13,6 +13,10 @@ public partial class MainWindow {
  new("Círculo con X",new("circle-x")),new("Cabeza en círculo",new("circled")),new("Círculo con punto",new("circle dot")),new("Barra diagonal / jazz",new("slash")),new("Óvalo tachado /",new("slashed")),new("Óvalo tachado \\",new("back slashed")),new("Clúster",new("cluster")),new("Invisible",new("none")),
  new("Do · forma Aikin",new("do")),new("Re · forma Aikin",new("re")),new("Mi · forma Aikin",new("mi")),new("Fa · forma Aikin",new("fa")),new("Fa arriba · Aikin",new("fa up")),new("Sol · forma Aikin",new("so")),new("La · forma Aikin",new("la")),new("Si · forma Aikin",new("ti")),
  new("X gruesa",new("other",Smufl:"noteheadHeavyX")),new("Media luna",new("other",Smufl:"noteheadMoonBlack")),new("Óvalo con X",new("other",Smufl:"noteheadVoidWithX")),
+ new("Triángulo derecho",new("other",Smufl:"noteheadTriangleRightBlack")),new("Triángulo diagonal",new("other",Smufl:"noteheadTriangleUpRightBlack")),new("Triángulo redondeado",new("other",Smufl:"noteheadTriangleRoundDownBlack")),
+ new("Rombo ancho",new("diamond",Smufl:"noteheadDiamondBlackWide")),new("Rombo antiguo",new("diamond",Smufl:"noteheadDiamondBlackOld")),new("Rombo semilleno",new("diamond",Smufl:"noteheadDiamondHalfFilled")),new("Rombo abierto",new("diamond",Smufl:"noteheadDiamondOpen")),
+ new("X ornamentada",new("x",Smufl:"noteheadXOrnate")),new("X ornamentada en óvalo",new("x",Smufl:"noteheadXOrnateEllipse")),new("X gruesa con acento",new("x",Smufl:"noteheadHeavyXHat")),new("X en círculo grande",new("circle-x",Smufl:"noteheadCircledXLarge")),new("Barra en círculo",new("other",Smufl:"noteheadCircleSlash")),new("Óvalo en círculo grande",new("circled",Smufl:"noteheadCircledBlackLarge")),
+ new("Redonda rellena",new("normal",true,"noteheadWholeFilled")),new("Blanca rellena",new("normal",true,"noteheadHalfFilled")),new("Óvalo entre paréntesis",new("normal",Parenthesized:true)),new("Rombo entre paréntesis",new("diamond",Parenthesized:true)),new("Cruz entre paréntesis",new("x",Parenthesized:true)),
  new("Nombre de nota · Do, Re, Mi",new("name-solfege")),new("Nombre de nota · C, D, E",new("name-letter"))
  };
  void BuildNoteheads(){
@@ -22,7 +26,7 @@ public partial class MainWindow {
  NoteheadChoice.Items.Add(new ComboBoxItem{Content=panel,Tag=option.Spec,ToolTip=option.Name});}
  NoteheadChoice.SelectedIndex=0;
  }
- NoteHeadSpec CurrentNotehead(){var spec=(NoteheadChoice?.SelectedItem as ComboBoxItem)?.Tag as NoteHeadSpec??new();return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>null}};}
+ NoteHeadSpec CurrentNotehead(){var spec=(NoteheadChoice?.SelectedItem as ComboBoxItem)?.Tag as NoteHeadSpec??new();return spec with{Filled=NoteheadFill?.SelectedIndex switch{1=>true,2=>false,_=>spec.Filled}};}
  void NoteheadChoiceChanged(object s,SelectionChangedEventArgs e){if(Staff!=null)ClearGhost();}
  Dictionary<int,NoteHeadSpec> AddedChordHead(Note n,int offset){var heads=new Dictionary<int,NoteHeadSpec>(n.ChordHeads??new());heads[offset]=CurrentNotehead();return heads;}
  NoteHeadSpec HeadAt(Note n,int offset)=>offset!=0&&n.ChordHeads!=null&&n.ChordHeads.TryGetValue(offset,out var head)?head:n.Head??new();
@@ -44,7 +48,7 @@ public partial class MainWindow {
  }
  void DrawStyledHead(Note n,int offset,double x,double y,double w,double h,Brush ink){
  var spec=HeadAt(n,offset);bool fill=spec.Filled??n.Duration>2;
- if(spec.Shape=="normal"&&spec.Text==null&&spec.Smufl==null){DrawHead(x,y,w,h,fill?ink:ScorePaper,ink);return;}
+ if(spec.Shape=="normal"&&spec.Text==null&&spec.Smufl==null&&!spec.Parenthesized){DrawHead(x,y,w,h,fill?ink:ScorePaper,ink);return;}
  var drawing=HeadDrawing(spec,n.Duration,x,y,w,h,ink,ScorePaper,NoteheadName(n,offset,spec));
  if(directDrawing)DirectContext().DrawDrawing(drawing);else Staff.Children.Add(new ScoreDrawingHost(drawing));
  }
@@ -57,7 +61,20 @@ public partial class MainWindow {
  void X(Pen p){dc.DrawLine(p,new Point(-5,-4),new Point(5,4));dc.DrawLine(p,new Point(-5,4),new Point(5,-4));}
  void Plus(){dc.DrawLine(pen,new Point(-5,0),new Point(5,0));dc.DrawLine(pen,new Point(0,-5),new Point(0,5));}
  if(name!=null){Oval(fill,Math.Max(6,name.Length*2.5),4.6);var text=new FormattedText(name,CultureInfo.CurrentCulture,FlowDirection.LeftToRight,new Typeface("Segoe UI"),6.5,filled?paper:ink,1);dc.DrawText(text,new Point(-text.Width/2,-text.Height/2));}
- else switch(spec.Smufl??spec.Shape){
+ else switch(ResolveHeadGlyph(spec,duration)){
+ case "noteheadTriangleRightBlack":case "noteheadTriangleRightWhite":Shape("M -5,-5 L 6,0 -5,5 Z",fill);break;
+ case "noteheadTriangleUpRightBlack":case "noteheadTriangleUpRightWhite":Shape("M -6,4 L 6,-5 6,4 Z",fill);break;
+ case "noteheadTriangleRoundDownBlack":case "noteheadTriangleRoundDownWhite":Shape("M -6,-3 Q 0,-6 6,-3 L 0,5 Z",fill);break;
+ case "noteheadDiamondBlackWide":case "noteheadDiamondWhiteWide":case "noteheadDiamondHalfWide":Shape("M -8,0 L 0,-4 8,0 0,4 Z",fill);break;
+ case "noteheadDiamondBlackOld":case "noteheadDiamondHalfOld":case "noteheadDiamondWholeOld":Shape("M -5,0 L 0,-6 5,0 0,6 Z",fill);break;
+ case "noteheadDiamondHalfFilled":Shape("M -6,0 L 0,-5 6,0 0,5 Z",paper);Shape("M -6,0 L 0,0 0,5 Z",ink);break;
+ case "noteheadDiamondOpen":Shape("M -6,0 L 0,-5 6,0 0,5 Z",paper);break;
+ case "noteheadXOrnate":case "noteheadXOrnateEllipse":if(spec.Smufl=="noteheadXOrnateEllipse")Oval(paper,7,5);X(thick);foreach(double dx in new[]{-5.0,5.0})foreach(double dy in new[]{-4.0,4.0})dc.DrawEllipse(ink,null,new Point(dx,dy),1.3,1.3);break;
+ case "noteheadHeavyXHat":X(thick);Shape("M -5,-7 L 0,-10 5,-7",null,pen);break;
+ case "noteheadCircledXLarge":Oval(paper,8,7);X(pen);break;
+ case "noteheadCircleSlash":Oval(paper,6,6);dc.DrawLine(thick,new Point(-4,4),new Point(4,-4));break;
+ case "noteheadCircledBlackLarge":case "noteheadCircledHalfLarge":case "noteheadCircledWholeLarge":Oval(paper,9,7);Oval(fill,5,3);break;
+ case "noteheadWholeFilled":Oval(fill,7,4);break;case "noteheadHalfFilled":Oval(fill);break;
  case "x":X(pen);break;case "noteheadHeavyX":X(thick);break;case "cross":Plus();break;
  case "diamond":case "mi":Shape("M -6,0 L 0,-5 6,0 0,5 Z",fill);break;
  case "square":case "la":Shape("M -4,-4 H 4 V 4 H -4 Z",fill);break;
@@ -76,14 +93,16 @@ public partial class MainWindow {
  case "back slashed":Oval(fill);dc.DrawLine(thick,new Point(-6,-6),new Point(6,6));break;
  case "cluster":Shape("M -5,-6 H 5 V 6 H -5 Z",fill);break;
  case "do":Shape("M -6,3 L 0,-5 6,3 Q 0,6 -6,3 Z",fill);break;
- case "re":case "noteheadMoonBlack":Shape("M -6,0 Q 0,-8 6,0 Q 0,5 -6,0 Z",fill);break;
+ case "re":case "noteheadMoonWhite":case "noteheadMoonBlack":Shape("M -6,0 Q 0,-8 6,0 Q 0,5 -6,0 Z",fill);break;
  case "so":Oval(fill,4.8,4.8);break;
  case "ti":Shape("M -6,-4 L 6,-4 3,4 -3,4 Z",fill);break;
  case "noteheadVoidWithX":Oval(paper);X(thin);break;
  default:Oval(fill);break;
  }
+ if(spec.Parenthesized){Shape("M -8,-6 Q -13,0 -8,6",null,thin);Shape("M 8,-6 Q 13,0 8,6",null,thin);}
  dc.Pop();dc.Pop();return result;
  }
- static NoteHeadSpec? ReadNotehead(XElement el){var h=el.Element("notehead");var t=el.Element("notehead-text");if(h==null&&t==null)return null;bool? filled=(string?)h?.Attribute("filled") switch{"yes"=>true,"no"=>false,_=>null};return new NoteHeadSpec((string?)h??(t!=null?"name-solfege":"normal"),filled,(string?)h?.Attribute("smufl"),t==null?null:string.Concat(t.Elements().Select(v=>v.Value)));}
- void WriteNotehead(XElement el,Note n,int offset){if(n.Rest)return;var spec=HeadAt(n,offset);string? name=NoteheadName(n,offset,spec);if(name!=null){if(spec.Filled.HasValue)el.Add(new XElement("notehead",new XAttribute("filled",spec.Filled.Value?"yes":"no"),"normal"));el.Add(new XElement("notehead-text",new XElement("display-text",name)));return;}if(spec==new NoteHeadSpec())return;var h=new XElement("notehead",spec.Shape);if(spec.Filled.HasValue)h.SetAttributeValue("filled",spec.Filled.Value?"yes":"no");if(!string.IsNullOrEmpty(spec.Smufl))h.SetAttributeValue("smufl",spec.Smufl);el.Add(h);}
+ static string ResolveHeadGlyph(NoteHeadSpec spec,int duration){string? glyph=spec.Smufl;if(glyph==null)return spec.Shape;bool filled=spec.Filled??duration>2;return glyph switch{"noteheadTriangleRightBlack" or "noteheadTriangleRightWhite"=>filled?"noteheadTriangleRightBlack":"noteheadTriangleRightWhite","noteheadTriangleUpRightBlack" or "noteheadTriangleUpRightWhite"=>filled?"noteheadTriangleUpRightBlack":"noteheadTriangleUpRightWhite","noteheadTriangleRoundDownBlack" or "noteheadTriangleRoundDownWhite"=>filled?"noteheadTriangleRoundDownBlack":"noteheadTriangleRoundDownWhite","noteheadDiamondBlackWide" or "noteheadDiamondWhiteWide" or "noteheadDiamondHalfWide"=>filled?"noteheadDiamondBlackWide":"noteheadDiamondWhiteWide","noteheadDiamondBlackOld" or "noteheadDiamondHalfOld" or "noteheadDiamondWholeOld"=>filled?"noteheadDiamondBlackOld":duration==1?"noteheadDiamondWholeOld":"noteheadDiamondHalfOld","noteheadCircledBlackLarge" or "noteheadCircledHalfLarge" or "noteheadCircledWholeLarge"=>filled?"noteheadCircledBlackLarge":duration==1?"noteheadCircledWholeLarge":"noteheadCircledHalfLarge","noteheadMoonBlack" or "noteheadMoonWhite"=>filled?"noteheadMoonBlack":"noteheadMoonWhite",_=>glyph};}
+ static NoteHeadSpec? ReadNotehead(XElement el){var h=el.Element("notehead");var t=el.Element("notehead-text");if(h==null&&t==null)return null;bool? filled=(string?)h?.Attribute("filled") switch{"yes"=>true,"no"=>false,_=>null};return new NoteHeadSpec((string?)h??(t!=null?"name-solfege":"normal"),filled,(string?)h?.Attribute("smufl"),t==null?null:string.Concat(t.Elements().Select(v=>v.Value)),(string?)h?.Attribute("parentheses")=="yes");}
+ void WriteNotehead(XElement el,Note n,int offset){if(n.Rest)return;var spec=HeadAt(n,offset);string? name=NoteheadName(n,offset,spec);if(name!=null){if(spec.Filled.HasValue)el.Add(new XElement("notehead",new XAttribute("filled",spec.Filled.Value?"yes":"no"),"normal"));el.Add(new XElement("notehead-text",new XElement("display-text",name)));return;}if(spec==new NoteHeadSpec())return;var h=new XElement("notehead",spec.Shape);if(spec.Filled.HasValue)h.SetAttributeValue("filled",spec.Filled.Value?"yes":"no");if(spec.Parenthesized)h.SetAttributeValue("parentheses","yes");if(!string.IsNullOrEmpty(spec.Smufl))h.SetAttributeValue("smufl",ResolveHeadGlyph(spec,n.Duration));el.Add(h);}
  }
