@@ -348,3 +348,5 @@ Check(PitchRules.ImportedTiedAccidental(1,0,false,null)==1,"unmatched tie does n
 Check(PitchRules.ImportedTiedAccidental(0,0,false,null)==0,"following natural has no accidental");
 var tieAcrossAudit=new Score{Notes=new(){new Note(4,4,Accidental:1,Tie:true,Measure:0),new Note(4,4,Measure:1),new Note(4,4,Measure:1)}};
 var tieAcrossPitches=PitchRules.Resolve(tieAcrossAudit,MeasureLayout.Measures(tieAcrossAudit));Check(tieAcrossPitches[0][4]==1&&tieAcrossPitches[1][4]==1&&tieAcrossPitches[2][4]==0,"tied pitch does not alter next measure state");
+
+var synthAudit=new PolyphonicSynth();var synthBuffer=new float[4096];synthAudit.Render(synthBuffer);Check(synthBuffer.All(x=>x==0),"local synth silent initially");synthAudit.Send(0x90,60,100);synthAudit.Send(0x91,67,90);synthAudit.Render(synthBuffer);Check(synthBuffer.Any(x=>Math.Abs(x)>.001)&&synthBuffer.All(float.IsFinite),"local synth polyphonic finite samples");synthAudit.Send(0x80,60,0);synthAudit.Render(synthBuffer);Check(synthBuffer.Any(x=>Math.Abs(x)>.001),"local synth other voice sustains");synthAudit.Clear();synthAudit.Render(synthBuffer);Check(synthBuffer.All(x=>x==0),"local synth clear silences");
