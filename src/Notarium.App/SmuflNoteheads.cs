@@ -184,6 +184,8 @@ public partial class MainWindow {
  }
  if(stemAnchorCache.Count>1024)stemAnchorCache.Clear();stemAnchorCache[key]=result;return result;
  }
+ double ChordHeadShift(Note n,int offset,bool up){if(n.Duration==1||n.Chord==null||n.Chord.Length==0)return 0;int outer=up?Math.Min(0,n.Chord.Min()):Math.Max(0,n.Chord.Max());if(offset==outer)return 0;return HeadStemAnchor(n,outer,up).X-HeadStemAnchor(n,offset,up).X;}
+ bool EffectiveHeadStemUp(Note n,int index){if(beamMembers.Contains(index)){var group=beamGroups.FirstOrDefault(g=>g.Contains(index));if(group!=null){var explicitStem=group.Select(i=>score.Notes[i].StemDirection).FirstOrDefault(v=>v!=0);return explicitStem!=0?explicitStem==1:score.Notes[group[0]].Voice==1;}}return StemUp(n);}
  (double X,double Y) StemContact(Note n,double x,double y,bool up){var offsets=(n.Chord??Array.Empty<int>()).Append(0).ToArray();int offset=up?offsets.Min():offsets.Max();var anchor=HeadStemAnchor(n,offset,up);return(x+anchor.X,y-offset*5+anchor.Y);}
  
 }

@@ -60,7 +60,7 @@ public partial class MainWindow : Window {
  if(first==virtualFirst&&last==virtualLast)return;
  activePageCount=last-first+1;
  var desired=virtualElements.Where(item=>item.Page>=first&&item.Page<=last).Select(item=>item.Element).ToArray();var desiredSet=desired.ToHashSet();
- foreach(var element in attachedVirtualElements.Where(element=>!desiredSet.Contains(element)).ToArray()){Staff.Children.Remove(element);attachedVirtualElements.Remove(element);}
+ for(int k=Staff.Children.Count-1;k>=0;){var element=Staff.Children[k];if(!attachedVirtualElements.Contains(element)||desiredSet.Contains(element)){k--;continue;}int end=k;while(k>=0&&attachedVirtualElements.Contains(Staff.Children[k])&&!desiredSet.Contains(Staff.Children[k])){attachedVirtualElements.Remove(Staff.Children[k]);k--;}Staff.Children.RemoveRange(k+1,end-k);}
  for(int insertion=0;insertion<desired.Length;insertion++)if(attachedVirtualElements.Add(desired[insertion]))Staff.Children.Insert(insertion,desired[insertion]);
  virtualFirst=first;virtualLast=last;
  lastVisualCount=Staff.Children.Count;UpdateRenderDiagnostics();
@@ -163,8 +163,8 @@ public partial class MainWindow : Window {
  for(int k=10;k<=chordSteps.Max();k+=2)Line(x-10,bottom-k*5,x+10,bottom-k*5,ink);
  var accidentalColumns=EngravingLayout.AccidentalColumns((n.ChordAccidentals?.Keys??Enumerable.Empty<int>()).Select(o=>n.Step+o).Concat(n.Accidental!=0?new[]{n.Step}:Array.Empty<int>()));
  if(n.Accidental!=0)Label(PitchRules.Symbol(n.Accidental),x-19-11*accidentalColumns.GetValueOrDefault(n.Step),y-13,18,ink);
- DrawStyledHead(n,0,x,y,n.Grace?8:n.Duration==1?15:12,n.Grace?5:8,ink);
- foreach(int offset in n.Chord??Array.Empty<int>()){double cy=y-offset*5;if(n.ChordAccidentals!=null&&n.ChordAccidentals.TryGetValue(offset,out int ca))Label(PitchRules.Symbol(ca==0?2:ca==2?3:ca),x-20-11*accidentalColumns.GetValueOrDefault(n.Step+offset),cy-13,18,ink);DrawStyledHead(n,offset,x,cy,12,8,ink);}
+ bool headStemUp=EffectiveHeadStemUp(n,i);DrawStyledHead(n,0,x+ChordHeadShift(n,0,headStemUp),y,n.Grace?8:n.Duration==1?15:12,n.Grace?5:8,ink);
+ foreach(int offset in n.Chord??Array.Empty<int>()){double cy=y-offset*5;if(n.ChordAccidentals!=null&&n.ChordAccidentals.TryGetValue(offset,out int ca))Label(PitchRules.Symbol(ca==0?2:ca==2?3:ca),x-20-11*accidentalColumns.GetValueOrDefault(n.Step+offset),cy-13,18,ink);DrawStyledHead(n,offset,x+ChordHeadShift(n,offset,headStemUp),cy,12,8,ink);}
  if(n.Duration!=1&&!beamMembers.Contains(i)){bool up=StemUp(n);var offsets=n.Chord??Array.Empty<int>();double high=y-5*Math.Max(0,offsets.DefaultIfEmpty(0).Max()),low=y-5*Math.Min(0,offsets.DefaultIfEmpty(0).Min());var contact=StemContact(n,x,y,up);double sx=contact.X,end=up?high-32:low+32;Line(sx,contact.Y,sx,end,ink,1.3);for(int flag=0,d=n.Duration;d>=8;d/=2,flag++)Line(sx,end+(up?flag*6:-flag*6),sx+10,end+(up?flag*6+10:-flag*6-10),ink,1.4);}
  }
  DrawAnnotations(n,x,y,top,ink);if(n.Dotted||n.DoubleDotted)Rect(x+9,y-1.5,3,3,ink);if(n.DoubleDotted)Rect(x+15,y-1.5,3,3,ink);if(n.Dynamic!="mf")Label(n.Dynamic,x-5,top+45,13,ink);if(n.Articulation=="Staccato")Rect(x-1,y+10,3,3,ink);else if(n.Articulation=="Tenuto")Line(x-5,y+11,x+5,y+11,ink);else if(n.Articulation=="Acento")Label(">",x-5,y+5,14,ink);
@@ -175,7 +175,7 @@ public partial class MainWindow : Window {
  }
  FlushDirectDrawing();
  TrackVirtualElements(rowVisualStart,rowPageIndices[row]);
- if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Staff.Children.Cast<UIElement>().Skip(rowVisualStart).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),naturalBarPositions.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),barVisuals.Where(v=>rowSet.Contains(v.Key)).ToDictionary(v=>v.Key,v=>v.Value),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey,renderKey);
+ if(!printingVoices&&dragIndex<0)systemRenderCache[row]=new CachedSystem(Enumerable.Range(rowVisualStart,Staff.Children.Count-rowVisualStart).Select(k=>Staff.Children[k]).ToArray(),hits.Skip(rowHitStart).ToArray(),measureHits.Skip(rowMeasureStart).ToArray(),barHits.Skip(rowBarStart).ToArray(),rowSet.Where(naturalBarPositions.ContainsKey).ToDictionary(k=>k,k=>naturalBarPositions[k]),rowSet.Where(barVisuals.ContainsKey).ToDictionary(k=>k,k=>barVisuals[k]),incomplete-rowIncomplete,overflow-rowOverflow,selectionKey,renderKey);
  }foreach(int obsolete in systemRenderCache.Keys.Where(k=>k>=rows).ToArray())systemRenderCache.Remove(obsolete);FlushDirectDrawing();lastLayoutMs=layoutDone;lastSystemsMs=renderClock.Elapsed.TotalMilliseconds-layoutDone;directDrawing=false;DrawLegatoCurves();BuildHitIndex();directDrawing=!printingVoices;DrawBeams();DrawTuplets();
  }finally{FlushDirectDrawing();directDrawing=false;drawingPens.Clear();}
  RefreshEditorStatus();DrawPendingTuplet();
