@@ -6,6 +6,7 @@ public static class PitchRules {
      if (!written && alteration == expected) return 0;
      return alteration switch { 0 => 2, 2 => 3, _ => alteration };
  }
+ public static int ImportedTiedAccidental(int alteration,int expected,bool written,int? tiedAlteration)=>!written&&tiedAlteration==alteration?0:ImportedAccidental(alteration,expected,written);
  public static int Explicit(int code)=>code switch{2=>0,3=>2,-2=>-2,_=>code};
  public static string Symbol(int code)=>code switch{1=>"♯",-1=>"♭",2=>"♮",3=>"𝄪",-2=>"𝄫",_=>""};
  public static string XmlAccidental(int code)=>code switch{1=>"sharp",-1=>"flat",2=>"natural",3=>"double-sharp",-2=>"flat-flat",_=>""};

@@ -341,3 +341,10 @@ Check(PitchRules.ImportedAccidental(0,0,false)==0,"implicit natural does not req
 Check(PitchRules.ImportedAccidental(0,0,true)==2,"explicit courtesy natural preserved");
 Check(PitchRules.ImportedAccidental(0,1,false)==2,"natural cancels prior sharp");
 Check(PitchRules.ImportedAccidental(1,1,false)==0,"key signature sharp remains implicit");
+
+Check(PitchRules.ImportedTiedAccidental(1,0,false,1)==0,"tied sharp carries without written accidental");
+Check(PitchRules.ImportedTiedAccidental(1,0,true,1)==1,"explicit tied sharp preserved");
+Check(PitchRules.ImportedTiedAccidental(1,0,false,null)==1,"unmatched tie does not hide accidental");
+Check(PitchRules.ImportedTiedAccidental(0,0,false,null)==0,"following natural has no accidental");
+var tieAcrossAudit=new Score{Notes=new(){new Note(4,4,Accidental:1,Tie:true,Measure:0),new Note(4,4,Measure:1),new Note(4,4,Measure:1)}};
+var tieAcrossPitches=PitchRules.Resolve(tieAcrossAudit,MeasureLayout.Measures(tieAcrossAudit));Check(tieAcrossPitches[0][4]==1&&tieAcrossPitches[1][4]==1&&tieAcrossPitches[2][4]==0,"tied pitch does not alter next measure state");

@@ -24,6 +24,7 @@ public partial class MainWindow {
      .ToDictionary(group => group.Key, group => MusicXmlVoiceMap.BuildByMeasure(
          group.GroupBy(note=>note.Parent).Select(measure=>measure.Select(note => (string?)note.Element("voice") ?? "1")), group.Key));
  var localClefs=Enumerable.Range(offset,count).ToDictionary(i=>i,i=>next.ClefAt(i));
+ var pendingTies=new Dictionary<(int Staff,int Voice,int Pitch),int>();
  int measure=-1;var currentMeter=new MeterChange(num,den);
  foreach(var m in part.Elements("measure")){measure++;decimal cursor=0,lastStart=0;var used=new Dictionary<(int,int),decimal>();var accidentals = new Dictionary<(int Staff, int Step), int>();var previous=new Dictionary<(int,int),int>();foreach(var el in m.Elements()){
  if(el.Name=="direction"||el.Name=="sound"){var sound=el.Name=="sound"?el:el.Element("sound");if(sound?.Attribute("tempo") is XAttribute speed){decimal position=cursor+((decimal?)el.Element("offset")??0)*64/div;int bpm=(int)Math.Round((double)speed);if(bpm<20||bpm>400||position<0||position>next.NominalCapacityAt(measure))throw new InvalidDataException("Tempo o posición fuera de rango.");if(position==next.NominalCapacityAt(measure)){measureTempoAtNext(measure+1,bpm);}else if(position==0){measureTempoAtNext(measure,bpm);}else{if(!next.InternalTempoChanges.TryGetValue(measure,out var changes))next.InternalTempoChanges[measure]=changes=new();if(changes.TryGetValue(position,out int existing)&&existing!=bpm)throw new InvalidDataException("Tempos diferentes entre partes.");changes[position]=bpm;}}continue;}
@@ -37,10 +38,14 @@ public partial class MainWindow {
  
  bool explicitSign = el.Element("accidental") != null;
  bool endsTie = el.Elements("tie").Any(t => (string?)t.Attribute("type") == "stop");
- acc = PitchRules.ImportedAccidental(alt,expected,explicitSign);
+ var tieKey=(staff,voice,step+PitchRules.Baseline(localClefs[staff]));
+ int? tiedAlteration=endsTie&&pendingTies.TryGetValue(tieKey,out int carried)?carried:null;
+ acc=PitchRules.ImportedTiedAccidental(alt,expected,explicitSign,tiedAlteration);
+ if(endsTie)pendingTies.Remove(tieKey);
+ if(el.Elements("tie").Any(t=>(string?)t.Attribute("type")=="start"))pendingTies[tieKey]=alt;
  if (acc != 0) accidentals[(staff,step+PitchRules.Baseline(localClefs[staff]))] = alt;}
  if(dots>2||actual<1||actual>128||normal<1||normal>128||step< -42||step>42)throw new InvalidDataException("Figura fuera del rango.");
- var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any(),LocalClef:localClefs[staff]==next.ClefAt(staff,measure)?null:localClefs[staff],ImportedTicks:grace?null:length,ImportedStart:chord?lastStart:cursor,Grace:grace,Head:ReadNotehead(el));
+ var n=new Note(step,Durations[type],rest,dots>0,acc,Tie:el.Elements("tie").Any(e=>(string?)e.Attribute("type")=="start"),DoubleDotted:dots==2,TupletActual:actual,TupletNormal:normal,Voice:voice,Measure:measure,StaffIndex:staff,Lyric:(string?)el.Element("lyric")?.Element("text")??"",Fermata:el.Descendants("fermata").Any(),LocalClef:localClefs[staff]==next.ClefAt(staff,measure)?null:localClefs[staff],ImportedTicks:grace?null:length,ImportedStart:chord?lastStart:cursor,Grace:grace,StemDirection:(string?)el.Element("stem")=="up"?1:(string?)el.Element("stem")=="down"?-1:0,Head:ReadNotehead(el));
  if(Math.Abs(n.Ticks-length)>0.0001m)throw new InvalidDataException("Duración no representable.");
  if(chord){if(!previous.TryGetValue(lane,out int i)||rest)throw new InvalidDataException("Acorde inválido.");var prior=next.Notes[i];int interval=step-prior.Step;if(interval==0||Math.Abs(interval)>42||prior.Ticks!=n.Ticks)throw new InvalidDataException("Acorde con alteración individual no compatible.");var alterations=new Dictionary<int,int>(prior.ChordAccidentals??new());if(n.Accidental!=0)alterations[interval]=PitchRules.Explicit(n.Accidental);var heads=new Dictionary<int,NoteHeadSpec>(prior.ChordHeads??new());heads[interval]=n.Head??new();next.Notes[i]=prior with{Chord=(prior.Chord??Array.Empty<int>()).Append(interval).ToArray(),ChordAccidentals=alterations,ChordHeads=heads};continue;}
  decimal occupied=used.GetValueOrDefault(lane);cursor=MusicXmlCursor.AlignLane(cursor,occupied,measure+1,staff+1,raw);lastStart=cursor;cursor+=length;used[lane]=cursor;previous[lane]=next.Notes.Count;next.Notes.Add(linkReader.Read(n with{ImportedStart=lastStart},el));
