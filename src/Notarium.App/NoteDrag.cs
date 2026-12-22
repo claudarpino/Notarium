@@ -46,7 +46,7 @@ public partial class MainWindow {
  if(!valid){x=p.X;y=p.Y;}
  void Head(int offset){var spec=HeadAt(n,offset);canvas.Children.Add(new ScoreDrawingHost(HeadDrawing(spec,n.Duration,x,y-offset*5,12,8,brush,ScorePaper,NoteheadName(n,offset,spec))));}
  if(n.Rest||InstrumentRules.IsTab(StaffKind(n.StaffIndex))){var label=new TextBlock{Text=n.Rest?(n.Duration switch{1=>"𝄻",2=>"𝄼",4=>"𝄽",8=>"𝄾",16=>"𝄿",32=>"𝅀",_=>"𝅁"}):n.Fret.ToString(),Foreground=brush,FontSize=24};Canvas.SetLeft(label,x-8);Canvas.SetTop(label,y-18);canvas.Children.Add(label);}
- else{Head(0);foreach(int off in n.Chord??Array.Empty<int>())Head(off);if(n.Duration!=1){bool up=StemUp(n);double sx=x+(up?5:-5),end=y+(up?-32:32);canvas.Children.Add(new Line{X1=sx,X2=sx,Y1=y,Y2=end,Stroke=brush,StrokeThickness=1.5});for(int d=n.Duration,j=0;d>=8;d/=2,j++)canvas.Children.Add(new Line{X1=sx,X2=sx+9,Y1=end+(up?j*5:-j*5),Y2=end+(up?j*5+9:-j*5-9),Stroke=brush,StrokeThickness=1.5});}}
+ else{Head(0);foreach(int off in n.Chord??Array.Empty<int>())Head(off);if(n.Duration!=1){bool up=StemUp(n);var contact=StemContact(n,x,y,up);double sx=contact.X,end=y-5*(up?Math.Max(0,(n.Chord??Array.Empty<int>()).DefaultIfEmpty(0).Max()):Math.Min(0,(n.Chord??Array.Empty<int>()).DefaultIfEmpty(0).Min()))+(up?-32:32);canvas.Children.Add(new Line{X1=sx,X2=sx,Y1=contact.Y,Y2=end,Stroke=brush,StrokeThickness=1.5});for(int d=n.Duration,j=0;d>=8;d/=2,j++)canvas.Children.Add(new Line{X1=sx,X2=sx+9,Y1=end+(up?j*5:-j*5),Y2=end+(up?j*5+9:-j*5-9),Stroke=brush,StrokeThickness=1.5});}}
  Staff.Children.Add(canvas);Status.Text=valid?"Soltá para confirmar el movimiento · Esc cancela":"Destino no disponible · compás lleno o grupo ligado";
  }
  void CommitNoteDrag(int index,Point p,Point origin){

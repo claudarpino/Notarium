@@ -156,8 +156,8 @@ public partial class MainWindow {
  "ti"=>Pair("noteShapeTriangleRoundWhite","noteShapeTriangleRoundBlack"),
  _=>null};
  }
- static bool TryDrawSmuflHead(DrawingContext dc,NoteHeadSpec spec,int duration,Brush ink){
- string? name=HeadGlyph(spec,duration);if(name==null||!SmuflCodepoints.TryGetValue(name,out int cp))return false;
+ static Geometry? SmuflOutline(NoteHeadSpec spec,int duration){
+ string? name=HeadGlyph(spec,duration);if(name==null||!SmuflCodepoints.TryGetValue(name,out int cp))return null;
  if(!SmuflOutlines.TryGetValue(name,out var outline)){
  outline=null;var face=BravuraFace.Value;
  if(face!=null&&face.CharacterToGlyphMap.TryGetValue(cp,out ushort id)){
@@ -167,6 +167,23 @@ public partial class MainWindow {
  }}
  SmuflOutlines[name]=outline;
  }
- if(outline==null)return false;dc.DrawGeometry(ink,null,outline);return true;
+ return outline;
  }
+ static bool TryDrawSmuflHead(DrawingContext dc,NoteHeadSpec spec,int duration,Brush ink){var outline=SmuflOutline(spec,duration);if(outline==null)return false;dc.DrawGeometry(ink,null,outline);return true;}
+ readonly Dictionary<(NoteHeadSpec Spec,int Duration,bool Up,double W,double H),Point> stemAnchorCache=new();
+ Point HeadStemAnchor(Note n,int offset,bool up){
+ var spec=HeadAt(n,offset);double w=n.Grace?8:12,h=n.Grace?5:8;
+ if(spec.Shape=="normal"&&spec.Smufl==null&&spec.Text==null)return new Point(up?5:-5,0);
+ if(spec.Text!=null||spec.Shape.StartsWith("name-")||spec.Shape=="none")return new Point(up?5:-5,0);
+ var key=(spec,n.Duration,up,w,h);if(stemAnchorCache.TryGetValue(key,out var hit))return hit;
+ var outline=SmuflOutline(spec,n.Duration);var result=new Point(up?5:-5,0);
+ if(outline!=null){var b=outline.Bounds;double sign=up?1:-1;
+ // Search just inside the outer contour, starting on the side from which the stem approaches.
+ for(double inset=.35;inset<=Math.Min(3,b.Width/2);inset+=.25){double xx=up?b.Right-inset:b.Left+inset;bool found=false;
+ for(double yy=up?b.Top:b.Bottom;up?yy<=b.Bottom:yy>=b.Top;yy+=sign*.15){if(!outline.FillContains(new Point(xx,yy)))continue;result=new Point(xx*w/12,yy*h/8);found=true;break;}if(found)break;}
+ }
+ if(stemAnchorCache.Count>1024)stemAnchorCache.Clear();stemAnchorCache[key]=result;return result;
+ }
+ (double X,double Y) StemContact(Note n,double x,double y,bool up){var offsets=(n.Chord??Array.Empty<int>()).Append(0).ToArray();int offset=up?offsets.Min():offsets.Max();var anchor=HeadStemAnchor(n,offset,up);return(x+anchor.X,y-offset*5+anchor.Y);}
+ 
 }
